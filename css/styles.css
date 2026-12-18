@@ -872,3 +872,63 @@ button.action-card:hover { transform: translateY(-2px); }
   .plan-meta { flex-basis: 100%; }
 }
 .tl-travel.free span { background: #fff7e2; color: #7a5b0e; }
+
+
+/* =========================================================
+   v7 · Tarjeta abierta en grande, con fotos de la zona
+   ========================================================= */
+.card-title { -webkit-line-clamp: 3; }
+.flip-card { height: auto; min-height: 300px; }
+.flip-card .flip-inner, .flip-card .flip-face { position: relative; height: 100%; min-height: inherit; }
+.flip-card.wide { min-height: 0; }
+body.card-modal-open { overflow: hidden; }
+.card-modal { position: fixed; z-index: 1700; inset: 0; }
+.cm-backdrop { position: absolute; inset: 0; overflow: hidden; background: rgba(18, 30, 24, .5); -webkit-backdrop-filter: blur(16px) saturate(1.1); backdrop-filter: blur(16px) saturate(1.1); animation: cmFade .3s ease both; cursor: zoom-out; }
+.cm-photo { position: absolute; inset: -20px; background: center / cover no-repeat; opacity: 0; transform: scale(1.06); filter: brightness(.55) saturate(1.05); transition: opacity .8s ease, transform 8s ease-out; }
+.cm-photo.show { opacity: 1; transform: scale(1); }
+.card-modal.closing .cm-backdrop { animation: cmFade .4s ease reverse both; }
+@keyframes cmFade { from { opacity: 0; } to { opacity: 1; } }
+.cm-stage { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; perspective: 1600px; pointer-events: none; }
+.cm-stage > * { pointer-events: auto; }
+.cm-stage { pointer-events: auto; cursor: zoom-out; }
+.cm-card { position: relative; width: min(540px, 100%); max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; border-radius: 26px; background: #fdfcf8; box-shadow: 0 30px 90px rgba(0, 0, 0, .45); cursor: auto; -webkit-backface-visibility: hidden; backface-visibility: hidden; transform-style: preserve-3d; }
+.cm-close { position: absolute; z-index: 3; top: 12px; right: 12px; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .95); color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.cm-close:hover { background: #fff; transform: scale(1.06); }
+.cm-close:focus-visible { outline: 3px solid #9db86b; outline-offset: 2px; }
+.cm-art { position: relative; height: 170px; display: grid; place-items: center; background: linear-gradient(135deg, var(--c, #2f5946), #1f3b2e); }
+.cm-art .card-trace { width: 100%; height: 100%; }
+.cm-art .place-big { font-size: 72px; }
+.cm-art .card-badges { top: 14px; left: 14px; }
+.cm-body { display: flex; flex-direction: column; gap: 12px; padding: 18px 22px 22px; }
+.cm-eyebrow { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.cm-title { margin: -6px 0 0; font-family: var(--font-display); font-size: clamp(22px, 4vw, 28px); line-height: 1.15; overflow-wrap: anywhere; }
+.cm-text { margin: 0; font-size: 15px; line-height: 1.55; color: #3f4f46; }
+.cm-note, .cm-warn { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: #fff7e2; color: #6d5310; }
+.cm-warn { background: #fcefe7; color: #8a4227; }
+.cm-body .card-stats { margin-top: 0; }
+.cm-body .card-stats b { font-size: 17px; }
+.cm-body .back-facts > span { font-size: 12px; padding: 3px 10px; }
+.cm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cm-actions > :only-child { grid-column: 1 / -1; }
+.cm-actions .primary-button, .cm-actions .secondary-button { justify-content: center; text-align: center; padding: 12px 10px; }
+.cm-photos { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(540px, 100%); cursor: auto; animation: cmFade .5s .2s ease both; }
+.cm-photos:empty { display: none; }
+.cm-thumbs { display: flex; gap: 8px; }
+.cm-thumbs button { width: 52px; height: 52px; flex: none; border: 2px solid rgba(255, 255, 255, .5); border-radius: 12px; background: #333 center / cover no-repeat; cursor: pointer; opacity: .75; transition: transform .15s, opacity .15s, border-color .15s; }
+.cm-thumbs button:hover { opacity: 1; transform: translateY(-2px); }
+.cm-thumbs button[aria-pressed="true"] { opacity: 1; border-color: #fff; }
+.cm-credit { color: rgba(255, 255, 255, .85); font-size: 11px; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.cm-credit a { color: inherit; }
+@media (max-width: 640px) {
+  .cm-stage { justify-content: flex-end; padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); }
+  .cm-card { max-height: calc(100dvh - 120px); border-radius: 22px; }
+  .cm-photos { order: -1; }
+  .cm-thumbs button { width: 44px; height: 44px; }
+  .cm-body { padding: 16px 16px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-backdrop, .cm-photos { animation: none; }
+  .cm-photo { transition: none; }
+}
+.cm-photo { filter: brightness(.55) saturate(1.05) blur(2px); }
+@media (max-width: 640px) { .cm-photo { filter: brightness(.55) saturate(1.05) blur(4px); } }

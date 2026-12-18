@@ -661,7 +661,6 @@ function renderDetail(route) {
   $$("[data-business]", view).forEach((btn) => btn.addEventListener("click", () => focusBusiness(btn.dataset.business)));
   bindProfile(route);
   loadRouteWeather(route);
-  loadCardWeather($(".flip-card.wide", view));
 }
 
 function bindProfile(route) {
@@ -1548,7 +1547,7 @@ function traceSvg(route, W = 300, H = 120) {
 function routeCard(r, { wide = false, distanceM = null } = {}) {
   const done = rewards.isCompleted(r.id);
   const time = formatDuration(rewards.estimateHours(r));
-  return `<article class="flip-card${wide ? " wide" : ""}" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHtml(r.name)}: toca para ver más información" data-card-route="${r.id}">
+  return `<article class="flip-card${wide ? " wide" : ""}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${escapeHtml(r.name)}: toca para ver más información" data-card-route="${r.id}">
     <div class="flip-inner">
       <div class="flip-face flip-front">
         <div class="card-art" style="--c:${routeColor(r)}">
@@ -1558,27 +1557,11 @@ function routeCard(r, { wide = false, distanceM = null } = {}) {
           ${done ? '<span class="card-done">✓ Hecha</span>' : ""}
         </div>
         <div class="card-body">
-          <strong class="card-title">${escapeHtml(r.name)}</strong>
+          <strong class="card-title" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</strong>
           <small class="card-sub">${escapeHtml(r.municipality || "")}${distanceM != null ? ` · a ${fmtDist(distanceM)}` : ""}${r.code ? ` · ${escapeHtml(r.code)}` : ""}</small>
           <div class="card-stats"><span><b>${formatKm(r.km)}</b>distancia</span><span><b>${time}</b>tiempo</span><span><b>${formatM(r.up)}</b>subida</span></div>
           <span class="flip-hint">Toca para ver más ↻</span>
         </div>
-      </div>
-      <div class="flip-face flip-back" inert>
-        <strong class="card-title">${escapeHtml(r.name)}</strong>
-        <div class="back-weather" data-card-weather>⛅ Mirando el tiempo…</div>
-        <div class="back-facts">
-          <span class="difficulty ${difficultyClass(r.difficulty)}">${DIFF_FACE[r.difficulty] || ""} Dificultad ${String(r.difficulty).toLowerCase()}</span>
-          <span>⏱ ${time}</span>
-          <span>${r.circular ? "🔁 Circular" : "➡️ Lineal"}</span>
-          <span>✦ +${rewards.routePoints(r)} pts</span>
-        </div>
-        <p class="back-text">${escapeHtml(describeRoute(r))}</p>
-        <div class="back-actions">
-          ${wide ? "" : `<button class="primary-button" type="button" data-open-route="${r.id}">Ver la ruta</button>`}
-          <a class="secondary-button" href="${directionsUrl(r.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
-        </div>
-        <span class="flip-hint">↻ Volver</span>
       </div>
     </div>
   </article>`;
@@ -1588,8 +1571,7 @@ function placeCard(p, distanceM = null) {
   const cat = PLACE_CATS[p.cat] || { icon: "📍", label: "Lugar" };
   const cp = checkpointByPlace.get(p.id);
   const got = cp && rewards.hasStamp(cp.id);
-  const text = p.desc || `${PLACE_SINGULAR[p.cat] || "Lugar"} en ${p.municipality || "La Palma"}${p.ele ? `, a ${formatNumber(p.ele)} m de altitud` : ""}.${cp ? ` Es un punto de sello: suma +${cp.points} pts al visitarlo.` : ""}`;
-  return `<article class="flip-card" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHtml(p.name)}: toca para ver más información" data-card-place="${p.id}">
+  return `<article class="flip-card" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${escapeHtml(p.name)}: toca para ver más información" data-card-place="${p.id}">
     <div class="flip-inner">
       <div class="flip-face flip-front">
         <div class="card-art place-art poi-${p.cat}">
@@ -1598,30 +1580,67 @@ function placeCard(p, distanceM = null) {
           ${got ? '<span class="card-done">✓ Sellado</span>' : ""}
         </div>
         <div class="card-body">
-          <strong class="card-title">${escapeHtml(p.name)}</strong>
+          <strong class="card-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</strong>
           <small class="card-sub">${cat.label} · ${escapeHtml(p.municipality || "")}${distanceM != null ? ` · a ${fmtDist(distanceM)}` : ""}</small>
           <div class="card-stats"><span><b>${p.ele ? formatM(p.ele) : "—"}</b>altitud</span><span><b>${cp ? `+${cp.points}` : "—"}</b>sello</span></div>
           <span class="flip-hint">Toca para ver más ↻</span>
         </div>
       </div>
-      <div class="flip-face flip-back" inert>
-        <strong class="card-title">${escapeHtml(p.name)}</strong>
-        <p class="back-text">${escapeHtml(text)}</p>
-        <div class="back-actions">
-          <button class="primary-button" type="button" data-open-place="${p.id}">Ver en el mapa</button>
-          <a class="secondary-button" href="${directionsUrl([p.lat, p.lon])}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
-        </div>
-        <span class="flip-hint">↻ Volver</span>
-      </div>
     </div>
   </article>`;
 }
 
-async function loadCardWeather(card) {
-  const box = card.querySelector("[data-card-weather]");
-  const route = routeById(card.dataset.cardRoute);
-  if (!box || !route || box.dataset.loaded) return;
-  box.dataset.loaded = "1";
+// ---------- tarjeta abierta en grande (con fotos reales de la zona) ----------
+function routeCardDetail(r, wide) {
+  const time = formatDuration(rewards.estimateHours(r));
+  const done = rewards.isCompleted(r.id);
+  return `<div class="cm-art" style="--c:${routeColor(r)}">
+      ${traceSvg(r, 520, 170)}
+      <span class="card-badges">${isFamily(r) ? '<span>👨‍👩‍👧 Familia</span>' : ""}${r.tops ? "<span>⭐ Top</span>" : ""}${done ? "<span>✓ Hecha</span>" : ""}</span>
+    </div>
+    <div class="cm-body">
+      <small class="cm-eyebrow">${ACTIVITY[r.activity].icon} ${escapeHtml(ACTIVITY[r.activity].label || "Ruta")}${r.code ? ` · ${escapeHtml(r.code)}` : ""}${r.municipality ? ` · ${escapeHtml(r.municipality)}` : ""}</small>
+      <h2 class="cm-title" id="cardModalTitle">${escapeHtml(r.name)}</h2>
+      ${r.status ? `<p class="cm-warn">⚠ ${escapeHtml(r.status)}</p>` : ""}
+      <div class="back-weather" data-card-weather>⛅ Mirando el tiempo…</div>
+      <div class="card-stats"><span><b>${formatKm(r.km)}</b>distancia</span><span><b>${time}</b>tiempo</span><span><b>${formatM(r.up)}</b>subida</span><span><b>${formatM(r.maxEle)}</b>altitud máx.</span></div>
+      <div class="back-facts">
+        <span class="difficulty ${difficultyClass(r.difficulty)}">${DIFF_FACE[r.difficulty] || ""} Dificultad ${String(r.difficulty).toLowerCase()}</span>
+        <span>${r.circular ? "🔁 Circular" : "➡️ Lineal"}</span>
+        <span>✦ +${rewards.routePoints(r)} pts</span>
+      </div>
+      <p class="cm-text">${escapeHtml(describeRoute(r))}</p>
+      <div class="cm-actions">
+        ${wide ? "" : `<button class="primary-button" type="button" data-open-route="${r.id}">Ver la ruta</button>`}
+        <a class="secondary-button" href="${directionsUrl(r.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
+      </div>
+    </div>`;
+}
+
+function placeCardDetail(p) {
+  const cat = PLACE_CATS[p.cat] || { icon: "📍", label: "Lugar" };
+  const cp = checkpointByPlace.get(p.id);
+  const got = cp && rewards.hasStamp(cp.id);
+  const text = p.desc || `${PLACE_SINGULAR[p.cat] || "Lugar"} en ${p.municipality || "La Palma"}${p.ele ? `, a ${formatNumber(p.ele)} m de altitud` : ""}.`;
+  return `<div class="cm-art place-art poi-${p.cat}">
+      <span class="place-big" aria-hidden="true">${cat.icon}</span>
+      <span class="card-badges">${got ? "<span>✓ Sellado</span>" : ""}</span>
+    </div>
+    <div class="cm-body">
+      <small class="cm-eyebrow">${cat.icon} ${escapeHtml(PLACE_SINGULAR[p.cat] || cat.label)}${p.municipality ? ` · ${escapeHtml(p.municipality)}` : ""}</small>
+      <h2 class="cm-title" id="cardModalTitle">${escapeHtml(p.name)}</h2>
+      ${p.ele || cp ? `<div class="card-stats">${p.ele ? `<span><b>${formatM(p.ele)}</b>altitud</span>` : ""}${cp ? `<span><b>+${cp.points}</b>pts del sello</span>` : ""}</div>` : ""}
+      <p class="cm-text">${escapeHtml(text)}</p>
+      ${cp ? `<p class="cm-note">🏅 Es un punto de sello: ${got ? "ya lo tienes en tu pasaporte." : `al llegar, sella aquí con el GPS o el QR y suma +${cp.points} pts.`}</p>` : ""}
+      <div class="cm-actions">
+        <button class="primary-button" type="button" data-open-place="${p.id}">Ver en el mapa</button>
+        <a class="secondary-button" href="${directionsUrl([p.lat, p.lon])}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
+      </div>
+    </div>`;
+}
+
+async function loadCardWeather(box, route) {
+  if (!box || !route) return;
   try {
     const w = await fetchWeather(route.start, route.profile[0]);
     const [icon, text] = WEATHER[w.current.weather_code] || ["⛅", ""];
@@ -1631,13 +1650,149 @@ async function loadCardWeather(card) {
   }
 }
 
-function flipCard(card) {
-  const on = !card.classList.contains("flipped");
-  card.classList.toggle("flipped", on);
-  card.setAttribute("aria-pressed", String(on));
-  card.querySelector(".flip-front").inert = on;
-  card.querySelector(".flip-back").inert = !on;
-  if (on) loadCardWeather(card);
+// Fotos libres (Wikimedia Commons) hechas cerca del punto.
+const photoCache = new Map();
+const NOT_PHOTO = /\b(map|mapa|plano|logo|escudo|coat of arms|diagram|flag|bandera|locator|sign|cartel|señal)\b/i;
+async function nearbyPhotos(lat, lon, radius = 2500) {
+  const key = `${lat.toFixed(3)},${lon.toFixed(3)},${radius}`;
+  if (photoCache.has(key)) return photoCache.get(key);
+  const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=${lat}|${lon}&ggsradius=${radius}&ggslimit=30&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName`;
+  const job = fetch(url).then((r) => r.json()).then((data) => Object.values(data.query?.pages || {})
+    .filter((p) => p.imageinfo?.[0]?.mime === "image/jpeg" && !NOT_PHOTO.test(p.title))
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .slice(0, 6)
+    .map((p) => {
+      const info = p.imageinfo[0];
+      const meta = info.extmetadata || {};
+      const strip = (html) => { const d = document.createElement("div"); d.innerHTML = html || ""; return d.textContent.trim(); };
+      const src = info.thumburl || info.url;
+      return { src, thumb: src.includes("/960px-") ? src.replace("/960px-", "/250px-") : src, page: info.descriptionurl, author: strip(meta.Artist?.value).slice(0, 60) || "Autor desconocido", license: strip(meta.LicenseShortName?.value) };
+    })).catch(() => []);
+  photoCache.set(key, job);
+  return job;
+}
+
+const cardModal = { el: null, source: null };
+function cardModalEl() {
+  if (cardModal.el) return cardModal.el;
+  const el = document.createElement("div");
+  el.className = "card-modal";
+  el.hidden = true;
+  el.innerHTML = `<div class="cm-backdrop" data-cm-close><div class="cm-photo"></div><div class="cm-photo"></div></div>
+    <div class="cm-stage">
+      <article class="cm-card" role="dialog" aria-modal="true" aria-labelledby="cardModalTitle">
+        <button class="cm-close" type="button" data-cm-close aria-label="Cerrar">×</button>
+        <div class="cm-content"></div>
+      </article>
+      <div class="cm-photos" aria-label="Fotos de la zona"></div>
+    </div>`;
+  el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cm-close]") || e.target.classList.contains("cm-stage")) closeCardModal();
+    const thumb = e.target.closest("[data-cm-photo]");
+    if (thumb) showCardPhoto(Number(thumb.dataset.cmPhoto));
+  });
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); closeCardModal(); }
+    if (e.key === "Tab") {
+      const items = $$("button, a[href], [tabindex='0']", el).filter((x) => x.offsetParent);
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  document.body.append(el);
+  cardModal.el = el;
+  return el;
+}
+
+function showCardPhoto(i) {
+  const el = cardModal.el, photos = cardModal.photos || [];
+  const p = photos[i];
+  if (!p) return;
+  const layers = $$(".cm-photo", el);
+  const next = layers.find((l) => !l.classList.contains("show")) || layers[0];
+  const img = new Image();
+  img.onload = () => {
+    if (cardModal.el.hidden) return;
+    next.style.backgroundImage = `url("${p.src.replace(/"/g, "%22")}")`;
+    layers.forEach((l) => l.classList.toggle("show", l === next));
+  };
+  img.src = p.src;
+  $$("[data-cm-photo]", el).forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.cmPhoto) === i)));
+  const credit = $(".cm-credit", el);
+  if (credit) credit.innerHTML = `📷 <a href="${p.page}" target="_blank" rel="noreferrer">${escapeHtml(p.author)}${p.license ? ` · ${escapeHtml(p.license)}` : ""}</a> · Wikimedia Commons`;
+}
+
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function openCardModal(card) {
+  const route = card.dataset.cardRoute ? routeById(card.dataset.cardRoute) : null;
+  const place = card.dataset.cardPlace ? PLACES.find((p) => String(p.id) === card.dataset.cardPlace) : null;
+  if (!route && !place) return;
+  const el = cardModalEl();
+  const box = $(".cm-content", el);
+  box.innerHTML = route ? routeCardDetail(route, card.classList.contains("wide")) : placeCardDetail(place);
+  $$(".cm-photo", el).forEach((l) => { l.classList.remove("show"); l.style.backgroundImage = ""; });
+  $(".cm-photos", el).innerHTML = "";
+  cardModal.photos = [];
+  cardModal.source = card;
+  el.hidden = false;
+  el.classList.remove("closing");
+  document.body.classList.add("card-modal-open");
+  $(".cm-card", el).scrollTop = 0;
+  if (route) loadCardWeather($("[data-card-weather]", el), route);
+
+  // La tarjeta "sale" de su sitio y se da la vuelta hasta el centro.
+  const cmCard = $(".cm-card", el);
+  if (!reducedMotion()) {
+    const from = card.getBoundingClientRect(), to = cmCard.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const s = Math.max(0.3, from.width / to.width);
+    card.style.visibility = "hidden";
+    cmCard.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotateY(-180deg)` },
+      { transform: "none" }
+    ], { duration: 620, easing: "cubic-bezier(.3, .75, .25, 1)" });
+  }
+  setTimeout(() => $(".cm-close", el).focus({ preventScroll: true }), 40);
+
+  // Fotos de la zona al fondo (si no hay, se queda el fondo desenfocado).
+  const [lat, lon] = route ? route.start : [place.lat, place.lon];
+  const target = card;
+  nearbyPhotos(lat, lon, route ? 3000 : 2000).then(async (photos) => {
+    if (!photos.length) photos = await nearbyPhotos(lat, lon, 8000);
+    if (cardModal.source !== target || el.hidden || !photos.length) return;
+    cardModal.photos = photos;
+    $(".cm-photos", el).innerHTML = `${photos.length > 1 ? `<div class="cm-thumbs">${photos.map((p, i) => `<button type="button" data-cm-photo="${i}" aria-label="Ver foto ${i + 1}" aria-pressed="false" style="background-image:url('${p.thumb.replace(/'/g, "%27")}')"></button>`).join("")}</div>` : ""}<small class="cm-credit"></small>`;
+    showCardPhoto(0);
+  });
+}
+
+function closeCardModal(instant = false) {
+  const el = cardModal.el;
+  if (!el || el.hidden) return;
+  const card = cardModal.source;
+  cardModal.source = null;
+  const done = () => {
+    el.hidden = true;
+    el.classList.remove("closing");
+    document.body.classList.remove("card-modal-open");
+    if (card) { card.style.visibility = ""; if (!instant) card.focus({ preventScroll: true }); }
+  };
+  if (instant || reducedMotion()) { done(); return; }
+  el.classList.add("closing");
+  const cmCard = $(".cm-card", el);
+  const from = card?.isConnected ? card.getBoundingClientRect() : null;
+  const to = cmCard.getBoundingClientRect();
+  const visible = from && from.bottom > 0 && from.top < innerHeight && from.width > 0;
+  const end = visible
+    ? { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${Math.max(0.3, from.width / to.width)}) rotateY(180deg)` }
+    : { transform: "scale(.9)", opacity: 0 };
+  cmCard.animate([{ transform: "none", opacity: 1 }, end], { duration: 420, easing: "cubic-bezier(.5, 0, .75, .3)", fill: "forwards" }).finished.then(() => {
+    done();
+    cmCard.getAnimations().forEach((a) => a.cancel());
+  });
 }
 
 // ---------- listados de cada idea ----------
@@ -2316,22 +2471,23 @@ function bindEvents() {
     if (prize) { claimPassportPrize(prize.dataset.claimPassport); return; }
     const openR = t.closest("[data-open-route]");
     if (openR) {
+      closeCardModal(true);
       closeModal($("#collectionModal"));
       goTo("explorar");
       openRoute(openR.dataset.openRoute, { scroll: false });
       return;
     }
     const openP = t.closest("[data-open-place]");
-    if (openP) { closeModal($("#collectionModal")); focusPlace(openP.dataset.openPlace); return; }
+    if (openP) { closeCardModal(true); closeModal($("#collectionModal")); focusPlace(openP.dataset.openPlace); return; }
     if (t.closest("[data-collection-more]")) { ui.collection.limit += 12; renderCollectionCards(); return; }
     const presetMap = t.closest("[data-preset-map]");
     if (presetMap) { closeModal($("#collectionModal")); showPresetOnMap(presetMap.dataset.presetMap); return; }
     const card = t.closest(".flip-card");
-    if (card && !t.closest("a, button")) flipCard(card);
+    if (card && !t.closest("a, button")) openCardModal(card);
   });
   document.addEventListener("keydown", (e) => {
     const card = e.target.closest?.(".flip-card");
-    if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); flipCard(card); }
+    if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openCardModal(card); }
   });
   $$(".route-filters [data-filter]").forEach((chip) => chip.addEventListener("click", () => {
     ui.difficulty = chip.dataset.filter;
