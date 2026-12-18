@@ -5,8 +5,8 @@ import { normalize as baseNormalize } from "./utils.js";
 // Sin acentos y sin ceros a la izquierda: «PR LP 06» = «pr lp 6».
 const normalize = (text) => baseNormalize(text).replace(/(^|[^0-9.])0+(?=\d)/g, "$1");
 
-const GROUP_LIMIT = { atajo: 3, ruta: 6, lugar: 5, municipio: 3, comercio: 4 };
-const GROUP_BOOST = { atajo: 40, ruta: 30, municipio: 25, lugar: 20, comercio: 10 };
+const GROUP_LIMIT = { plan: 3, atajo: 3, ruta: 6, lugar: 5, municipio: 3, comercio: 4 };
+const GROUP_BOOST = { plan: 38, atajo: 40, ruta: 30, municipio: 25, lugar: 20, comercio: 10 };
 
 export function buildIndex(entries) {
   return entries.map((e) => {
@@ -49,5 +49,5 @@ export function search(index, query) {
   }).map((x) => x.entry);
 }
 
-export const GROUP_LABEL = { atajo: "Ideas", ruta: "Rutas", lugar: "Lugares", municipio: "Municipios", comercio: "Comercios" };
-export const GROUP_ORDER = ["atajo", "ruta", "lugar", "municipio", "comercio"];
+export const GROUP_LABEL = { plan: "Planes de un día", atajo: "Ideas", ruta: "Rutas", lugar: "Lugares", municipio: "Municipios", comercio: "Comercios" };
+export const GROUP_ORDER = ["plan", "atajo", "ruta", "lugar", "municipio", "comercio"];

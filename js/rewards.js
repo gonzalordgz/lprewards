@@ -20,7 +20,8 @@ const defaults = () => ({
   partnerRequests: [],
   favorites: [],
   stamps: [],
-  passports: {}
+  passports: {},
+  planVisits: {}
 });
 
 let state = load();
@@ -207,6 +208,20 @@ export function claimPassport(passport, routes) {
   });
   const after = earnedBadges(routes);
   return { coupon, points: passport.bonus, newBadges: after.filter((id) => !before.has(id)) };
+}
+
+// ---------- planes de un día: visitas a cada parada ----------
+export const planVisit = (planId, key) => state.planVisits[planId]?.[key] || null;
+
+export function recordPlanVisit(planId, key, { method, demo = false, reference, points = 0 }) {
+  if (planVisit(planId, key)) return { visit: planVisit(planId, key), points: 0, already: true };
+  const visit = { method, demo, reference, points, date: new Date().toISOString() };
+  update((s) => {
+    s.planVisits[planId] = { ...(s.planVisits[planId] || {}), [key]: visit };
+    s.points += points;
+    s.earned += points;
+  });
+  return { visit, points, already: false };
 }
 
 export const COUPON_WINDOW_MIN = 15;

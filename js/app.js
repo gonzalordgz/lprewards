@@ -1,6 +1,6 @@
 import {
   $, $$, distance, distanceToRoute, samplesAlong, routeBounds, formatKm, formatM, formatNumber,
-  formatDuration, formatClock, normalize, escapeHtml, directionsUrl
+  formatDuration, formatClock, normalize, escapeHtml, directionsUrl, slugify
 } from "./utils.js";
 import * as rewards from "./rewards.js";
 import { FORMATS, drawCard, canvasToFile, caption, shareLink, networkUrl } from "./share.js";
@@ -65,8 +65,9 @@ const textOf = (r) => normalize(`${r.name} ${r.highlight || ""} ${r.code}`);
 
 // Ideas rápidas de la portada: filtran rutas o lugares con un solo toque.
 const PRESETS = {
+  planes: { icon: "🗓️", label: "Planes de un día", hint: "Todo organizado", plans: true, keywords: "plan planes dia itinerario excursion organizado escapada comer" },
   familia: { icon: "👨‍👩‍👧", label: "En familia", hint: "Fáciles y cortas", activity: "caminar", test: isFamily, keywords: "familia niños ninos crios peques facil faciles carrito" },
-  paseos: { icon: "🌼", label: "Paseos cortos", hint: "Hasta 5 km", activity: "caminar", test: (r) => r.km <= 5 && ["Baja", "Media"].includes(r.difficulty), keywords: "paseo corto corta sencillo" },
+  paseos: { icon: "🌼", label: "Paseos cortos", hint: "Hasta 5 km", tile: false, activity: "caminar", test: (r) => r.km <= 5 && ["Baja", "Media"].includes(r.difficulty), keywords: "paseo corto corta sencillo" },
   top: { icon: "⭐", label: "Imprescindibles", hint: "Top oficial 2026", activity: "caminar", test: (r) => Boolean(r.tops), keywords: "top mejores imprescindible famosas recomendadas" },
   volcanes: { icon: "🌋", label: "Volcanes", hint: "Lava y cráteres", activity: "caminar", test: (r) => /volcan|cumbre vieja|teneguia|san antonio|tajogaite|lava|malpais|crater|hoyo negro|deseada/.test(textOf(r)), keywords: "volcan volcanes lava crater erupcion" },
   bosque: { icon: "🌳", label: "Bosques mágicos", hint: "Laurisilva y pinar", activity: "caminar", test: (r) => /tilos|galga|marcos|cordero|cubo|faya|laurisilva|bosque|monte|pinar|nacientes/.test(textOf(r)), keywords: "bosque laurisilva arboles pinar sombra" },
@@ -78,6 +79,7 @@ const PRESETS = {
   btt: { icon: "🚵", label: "Bici de montaña", hint: "Pistas BTT", activity: "btt", test: () => true, keywords: "btt mtb bici montana pistas enduro" },
   cerca: { icon: "📍", label: "Cerca de mí", hint: "Usa tu ubicación", near: true, keywords: "cerca cercanas ubicacion aqui" }
 };
+const PLACE_SINGULAR = { mirador: "Mirador", volcan: "Volcán", cumbre: "Cumbre", agua: "Agua", playa: "Playa", astro: "Mirador de estrellas", naturaleza: "Naturaleza", cueva: "Cueva", arqueologia: "Arqueología", cultura: "Cultura", faro: "Faro", info: "Centro de visitantes", recreativa: "Área recreativa", acampada: "Zona de acampada", refugio: "Refugio", avituallamiento: "Avituallamiento" };
 const STAMP_CATS = { mirador: "Miradores", volcan: "Volcanes", cumbre: "Cumbres", agua: "Agua", playa: "Playas", astro: "Estrellas", naturaleza: "Naturaleza", cultura: "Cultura", arqueologia: "Arqueología", cueva: "Cuevas", faro: "Faros", info: "Centros", refugio: "Refugios", socio: "Comercios" };
 
 const TOP_TYPE = { circular: "circular", ida: "solo ida", "ida-vuelta": "ida y vuelta" };
@@ -1119,7 +1121,7 @@ const goTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "sm
 const fmtDist = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : formatKm(m / 1000);
 
 function renderQuickTiles() {
-  $("#quickTiles").innerHTML = Object.entries(PRESETS).map(([id, p]) => `<button class="quick-tile" type="button" data-preset="${id}">
+  $("#quickTiles").innerHTML = Object.entries(PRESETS).filter(([, p]) => p.tile !== false).map(([id, p]) => `<button class="quick-tile" type="button" data-preset="${id}">
     <span class="quick-icon" aria-hidden="true">${p.icon}</span><strong>${p.label}</strong><small>${p.hint}</small></button>`).join("");
 }
 
@@ -1162,6 +1164,7 @@ let searchIndex = [];
 function buildSearchIndex() {
   const entries = [];
   Object.entries(PRESETS).forEach(([id, p]) => entries.push({ type: "atajo", id, title: p.label, sub: p.hint, icon: p.icon, keywords: p.keywords }));
+  PLAN_LIST.forEach((p) => entries.push({ type: "plan", id: p.id, title: p.title, sub: `${p.duration} · ${p.zone}`, icon: p.icon, keywords: `plan ${p.zone} ${p.tags.join(" ")} ${p.stops.map((s) => s.title).join(" ")}` }));
   ROUTES.forEach((r) => entries.push({
     type: "ruta", id: r.id, title: r.name, icon: ACTIVITY[r.activity].icon,
     sub: `${r.code ? r.code + " · " : ""}${formatKm(r.km)} · ${r.difficulty}${r.municipality ? " · " + r.municipality : ""}`,
@@ -1218,6 +1221,7 @@ function chooseResult(entry) {
   closeSearch();
   if (!entry) return;
   if (entry.type === "atajo") openCollection(entry.id);
+  else if (entry.type === "plan") openPlan(entry.id);
   else if (entry.type === "ruta") { goTo("explorar"); openRoute(entry.id, { scroll: false }); }
   else if (entry.type === "lugar") focusPlace(entry.id);
   else if (entry.type === "comercio") focusBusiness(entry.id);
@@ -1263,6 +1267,7 @@ function renderPassport() {
     <div class="passport-progress-text"><strong>${got ? `¡${got} ${got === 1 ? "sello" : "sellos"} en tu pasaporte!` : "Tu pasaporte está vacío"}</strong><small>${got ? `${formatNumber(pts)} pts ganados sellando` : "Consigue el primero en cualquier mirador"}</small></div>`;
   $("#stampSummary").textContent = `${got}/${total}`;
   renderPassportBooks();
+  renderPlans();
   renderStampCategories();
   const stampOf = new Map(state.stamps.map((s) => [s.checkpointId, s]));
   const here = ui.position || ui.userLocation;
@@ -1583,7 +1588,7 @@ function placeCard(p, distanceM = null) {
   const cat = PLACE_CATS[p.cat] || { icon: "📍", label: "Lugar" };
   const cp = checkpointByPlace.get(p.id);
   const got = cp && rewards.hasStamp(cp.id);
-  const text = p.desc || `${cat.label.replace(/s$/, "")} en ${p.municipality || "La Palma"}${p.ele ? `, a ${formatNumber(p.ele)} m de altitud` : ""}.${cp ? ` Es un punto de sello: suma +${cp.points} pts al visitarlo.` : ""}`;
+  const text = p.desc || `${PLACE_SINGULAR[p.cat] || "Lugar"} en ${p.municipality || "La Palma"}${p.ele ? `, a ${formatNumber(p.ele)} m de altitud` : ""}.${cp ? ` Es un punto de sello: suma +${cp.points} pts al visitarlo.` : ""}`;
   return `<article class="flip-card" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHtml(p.name)}: toca para ver más información" data-card-place="${p.id}">
     <div class="flip-inner">
       <div class="flip-face flip-front">
@@ -1654,6 +1659,7 @@ function showCollection({ eyebrow, title, intro, top = "", cards, foot = "" }) {
 
 function renderCollectionCards() {
   const { cards, limit, foot } = ui.collection;
+  if (!cards) { $("#collectionGrid").innerHTML = ""; $("#collectionFoot").innerHTML = foot || ""; return; }
   $("#collectionGrid").innerHTML = cards.length ? cards.slice(0, limit).join("") : '<p class="empty-message">No hay nada que mostrar aquí todavía.</p>';
   $("#collectionFoot").innerHTML = (cards.length > limit ? `<button class="more-button" type="button" data-collection-more>Ver más (${cards.length - limit})</button>` : "") + foot;
 }
@@ -1661,6 +1667,7 @@ function renderCollectionCards() {
 async function openCollection(id) {
   const preset = PRESETS[id];
   if (!preset) return;
+  if (preset.plans) { goTo("planes"); return; }
   const mapButton = `<button class="secondary-button" type="button" data-preset-map="${id}">🗺️ Ver en el mapa</button>`;
   if (preset.place) {
     const list = PLACES.filter((p) => p.cat === preset.place).sort((a, b) => (isMajorPlace(b) ? 1 : 0) - (isMajorPlace(a) ? 1 : 0) || (b.desc ? 1 : 0) - (a.desc ? 1 : 0) || a.name.localeCompare(b.name, "es"));
@@ -1763,8 +1770,356 @@ function claimPassportPrize(id) {
   });
 }
 
+// ---------- planes de un día: rutas + lugares + comercio local encadenados ----------
+// Cada parada: { ruta: id } | { lugar: nombre exacto, cat } | { comercio: [tipos], label, near?: [lat, lon], nearLabel? }
+const PLANS = [
+  {
+    id: "sur-volcanes", icon: "🌋", color: "#c0553a", title: "Volcanes del sur en familia", zone: "Fuencaliente", duration: "1 día", start: "09:30", tags: ["👨‍👩‍👧 Familia"],
+    intro: "Un paseo fácil entre volcanes, el cráter de San Antonio, las salinas junto al faro, comida en Fuencaliente y un brindis con vino volcánico.",
+    bonus: 150, offer: "vino-fuencaliente", prize: "Cata de vino volcánico 2×1",
+    stops: [
+      { ruta: "sl-110", note: "Paseo corto y llano por la Montaña de Los Faros." },
+      { lugar: "Mirador Volcán de San Antonio", cat: "mirador", min: 60, note: "Borde del cráter y centro de visitantes del volcán." },
+      { lugar: "Nuevo Faro de Fuencaliente", cat: "faro", min: 45, note: "Salinas de Fuencaliente y la costa de lava de 1971." },
+      { comercio: ["restaurante"], label: "Comida", min: 75, note: "Prueba las papas arrugadas con mojo y el queso palmero." },
+      { comercio: ["bodega"], label: "Cata de vino", min: 45, note: "Malvasía y vinos de suelo volcánico." }
+    ]
+  },
+  {
+    id: "noreste-bosque", icon: "🌳", color: "#3f7d4a", title: "Bosques y charcos del noreste", zone: "Puntallana · San Andrés y Sauces", duration: "1 día", start: "09:00", tags: ["🌿 Naturaleza"],
+    intro: "Laurisilva del Cubo de La Galga por la mañana, comida en Los Sauces, el bosque de Los Tilos y baño en las piscinas naturales del Charco Azul.",
+    bonus: 200, offer: "cafe-barraquito", prize: "Barraquito + dulce de almendra",
+    stops: [
+      { ruta: "pr-5-1", note: "Si vas con niños, haz solo el tramo del Cubo (ida y vuelta)." },
+      { comercio: ["restaurante"], label: "Comida", min: 75, near: [28.8030, -17.7700], nearLabel: "en Los Sauces" },
+      { lugar: "Los Tilos", cat: "recreativa", min: 45, note: "Reserva de la Biosfera: paseo corto entre tilos y helechos." },
+      { lugar: "Charco Azul", cat: "playa", min: 90, note: "Piscinas naturales: báñate solo si el mar está en calma." },
+      { comercio: ["dulceria", "cafe"], label: "Café y dulces", min: 30 }
+    ]
+  },
+  {
+    id: "caldera", icon: "⛰️", color: "#2f6fd6", title: "Asómate a la Caldera", zone: "El Paso · Los Llanos", duration: "1 día", start: "09:30", tags: ["🥾 Fácil"],
+    intro: "Centro de visitantes del Parque Nacional, el mirador de La Cumbrecita sobre la Caldera, petroglifos, comida en El Paso, merienda en Los Llanos y atardecer en El Time.",
+    bonus: 200, offer: "helado-llanos", prize: "Helado artesano de gofio",
+    stops: [
+      { lugar: "Caldera de Taburiente", cat: "info", min: 30, note: "Centro de visitantes del Parque Nacional: pregunta por el acceso en coche a La Cumbrecita, que requiere reserva." },
+      { ruta: "osm-9308729", note: "Sendero sencillo con vistas al interior de la Caldera." },
+      { lugar: "Mirador de la Cumbrecita", cat: "mirador", min: 20 },
+      { lugar: "Acceso a los petroglifos de La Fajana", cat: "arqueologia", min: 40, note: "Grabados de los antiguos benahoaritas." },
+      { comercio: ["restaurante"], label: "Comida", min: 75, near: [28.6505, -17.8790], nearLabel: "en El Paso" },
+      { comercio: ["heladeria", "dulceria", "cafe"], label: "Merienda", min: 30, near: [28.6580, -17.9165], nearLabel: "en Los Llanos" },
+      { lugar: "Mirador El Time", cat: "mirador", min: 40, note: "Uno de los mejores atardeceres de la isla.", sunset: true }
+    ]
+  },
+  {
+    id: "ruta-volcanes", icon: "🔥", color: "#8a3b26", title: "La Ruta de los Volcanes", zone: "El Pilar → Fuencaliente", duration: "1 día", start: "08:00", tags: ["💪 Exigente"],
+    intro: "La gran travesía de Cumbre Vieja de norte a sur, con final dulce: vino y cena en Fuencaliente.",
+    bonus: 300, offer: "vino-fuencaliente", prize: "Cata de vino volcánico 2×1",
+    stops: [
+      { lugar: "Cumbre Vieja El Pilar", cat: "info", min: 15, note: "Ruta lineal: organiza la vuelta (taxi o guagua) antes de salir." },
+      { ruta: "gr131-3" },
+      { comercio: ["bodega"], label: "Brindis volcánico", min: 45 },
+      { comercio: ["restaurante"], label: "Cena", min: 75 }
+    ]
+  },
+  {
+    id: "capital", icon: "🏛️", color: "#8a5a2b", title: "Santa Cruz, molinos y playa", zone: "Santa Cruz · Breña Baja", duration: "1 día", start: "09:30", tags: ["👨‍👩‍👧 Familia", "🛍️ Compras"],
+    intro: "Ruta circular de los molinos, el santuario de Las Nieves, comida y dulces en la capital, compras locales y tarde de playa en Los Cancajos.",
+    bonus: 150, offer: "artesania-brena", prize: "5 % en artesanía local",
+    stops: [
+      { ruta: "pr-2-2" },
+      { lugar: "Museo Camarin de la Virgen de las Nieves", cat: "cultura", min: 30, note: "Santuario de Las Nieves, patrona de la isla." },
+      { comercio: ["restaurante"], label: "Comida", min: 75, near: [28.6835, -17.7642], nearLabel: "en Santa Cruz" },
+      { comercio: ["dulceria"], label: "Dulces palmeros", min: 20, near: [28.6835, -17.7642], nearLabel: "en Santa Cruz", note: "Rapaduras, marquesotes y bienmesabe." },
+      { comercio: ["tienda"], label: "Productos de la isla", min: 30, near: [28.6835, -17.7642], nearLabel: "en Santa Cruz" },
+      { lugar: "Playa los Cancajos", cat: "playa", min: 90 }
+    ]
+  },
+  {
+    id: "bici-time", icon: "🚴", color: "#8a4fd0", title: "Pedalea hasta El Time", zone: "Los Llanos · Tazacorte", duration: "Medio día", start: "09:00", tags: ["🚴 Bici"], travel: "bici",
+    intro: "Subida en bici al mirador de El Time, café con vistas, bajada al Puerto de Tazacorte para comer pescado y helado de vuelta en Los Llanos.",
+    bonus: 200, offer: "bici-revision", prize: "Revisión de bici gratis",
+    stops: [
+      { ruta: "subida-time" },
+      { lugar: "Mirador El Time", cat: "mirador", min: 20 },
+      { comercio: ["cafe", "bar"], label: "Café con vistas", min: 30 },
+      { comercio: ["restaurante"], label: "Comida en el puerto", min: 75, near: [28.6476, -17.9443], nearLabel: "en el Puerto de Tazacorte", note: "Pescado del día." },
+      { comercio: ["heladeria", "dulceria"], label: "Helado de vuelta", min: 20, after: "14:30", near: [28.6580, -17.9165], nearLabel: "en Los Llanos" }
+    ]
+  },
+  {
+    id: "cumbres-estrellas", icon: "✨", color: "#3c4f8a", title: "Cumbres y estrellas", zone: "Roque de Los Muchachos · Puntagorda", duration: "Tarde y noche", startBeforeSunset: 150, tags: ["🌌 Starlight"],
+    intro: "Miradores sobre la Caldera, los telescopios del Roque, atardecer por encima de las nubes y cena en el norte.",
+    bonus: 150, offer: "queso-garafia", prize: "Degustación de queso palmero",
+    stops: [
+      { lugar: "Mirador de Los Andenes", cat: "mirador", min: 20, note: "Lleva abrigo: arriba hace frío incluso en verano." },
+      { lugar: "Observatorio del Roque de los Muchachos", cat: "astro", min: 30, note: "Telescopios por fuera; las visitas guiadas se reservan aparte." },
+      { lugar: "Mirador del Roque de Los Muchachos", cat: "mirador", min: 50, note: "Atardecer sobre el mar de nubes.", sunset: true },
+      { comercio: ["restaurante"], label: "Cena", min: 75, near: [28.7726, -17.9416], nearLabel: "en Puntagorda", note: "Baja con calma: carretera de montaña de noche." }
+    ]
+  }
+];
+
+// Hora mínima por tipo de parada (no se come a las 11:30).
+const MEAL_AFTER = { Comida: "13:00", "Comida en el puerto": "13:00", Cena: "19:30" };
+
+// Puesta de sol aproximada (minutos, hora local de Canarias) para hoy.
+function sunsetMinutes(lat, lon, date = new Date()) {
+  const rad = Math.PI / 180;
+  const day = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 864e5);
+  const decl = -23.44 * Math.cos(rad * 360 / 365 * (day + 10));
+  const ha = Math.acos(-Math.tan(lat * rad) * Math.tan(decl * rad)) / rad;
+  const B = rad * 360 / 365 * (day - 81);
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const utc = 720 - 4 * lon - eot + 4 * ha + 4;
+  const canary = new Intl.DateTimeFormat("en-GB", { timeZone: "Atlantic/Canary", hour: "2-digit", hourCycle: "h23" }).format(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12)));
+  return utc + (Number(canary) - 12) * 60;
+}
+
+const BIZ_POINTS = 10;
+const toMin = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+
+function pickBusinesses(kinds, near, used) {
+  return BUSINESSES
+    .filter((b) => kinds.includes(b.kind) && b.name && !used.has(b.id))
+    .map((b) => ({ b, d: distance(near, [b.lat, b.lon]) - (b.onTrail ? 300 : 0) - (b.web ? 100 : 0) }))
+    .filter((x) => x.d < 7000)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3)
+    .map((x) => x.b);
+}
+
+// Convierte la definición en paradas concretas (con comercios reales cercanos) y horario.
+function resolvePlan(plan) {
+  const used = new Set();
+  let prev = null;
+  const firstPoint = (() => { const d = plan.stops[0]; if (d.ruta) return routeById(d.ruta)?.start; const p = PLACES.find((x) => x.name === d.lugar); return p ? [p.lat, p.lon] : [28.68, -17.86]; })();
+  const sunset = sunsetMinutes(firstPoint[0], firstPoint[1]);
+  const startAt = plan.startBeforeSunset ? Math.round((sunset - plan.startBeforeSunset) / 15) * 15 : toMin(plan.start);
+  let clock = startAt;
+  const stops = [];
+  plan.stops.forEach((def) => {
+    let stop = null;
+    if (def.ruta) {
+      const r = routeById(def.ruta);
+      if (!r) return;
+      stop = { type: "ruta", key: `r:${r.id}`, route: r, title: r.name, icon: ACTIVITY[r.activity].icon, kind: `Ruta · ${formatKm(r.km)} · ${r.difficulty}`, point: r.start, endPoint: r.circular ? r.start : r.end, minutes: Math.round(rewards.estimateHours(r) * 60), note: def.note || (r.circular ? "" : "Ruta lineal: organiza la vuelta o regresa por el mismo camino.") };
+    } else if (def.lugar) {
+      const p = PLACES.find((x) => x.name === def.lugar && (!def.cat || x.cat === def.cat)) || PLACES.find((x) => x.name === def.lugar);
+      if (!p) return;
+      const cat = PLACE_CATS[p.cat] || { icon: "📍", label: "Lugar" };
+      stop = { type: "lugar", key: `p:${slugify(p.name)}`, place: p, cp: checkpointByPlace.get(p.id), title: p.name, icon: cat.icon, kind: PLACE_SINGULAR[p.cat] || "Lugar", point: [p.lat, p.lon], minutes: def.min || 30, note: def.note || "", sunset: def.sunset };
+    } else if (def.comercio) {
+      const near = def.near || prev;
+      if (!near) return;
+      const [main, ...alts] = pickBusinesses(def.comercio, near, used);
+      if (!main) return;
+      used.add(main.id);
+      const kind = BIZ_KINDS[main.kind] || { icon: "🛍️", label: "Comercio" };
+      const offer = rewards.PARTNER_OFFERS.find((o) => def.comercio.includes(o.kind) && distance(o.at, [main.lat, main.lon]) < 9000);
+      stop = { type: "comercio", key: `b:${slugify(main.name)}`, business: main, alts, offer, title: main.name, icon: kind.icon, kind: `${def.label} ${def.nearLabel || ""}`.trim(), point: [main.lat, main.lon], minutes: def.min || 45, note: def.note || "" };
+    }
+    if (!stop) return;
+    if (prev) {
+      const d = distance(prev, stop.point);
+      if (d < 400) stop.travel = { icon: "🚶", text: `${Math.max(2, Math.round(d / 70))} min a pie` , min: Math.max(2, Math.round(d / 70)) };
+      else {
+        const km = d * 1.45 / 1000;
+        const bike = plan.travel === "bici";
+        const min = Math.round(km / (bike ? 16 : 38) * 60) + (bike ? 0 : 5);
+        stop.travel = { icon: bike ? "🚴" : "🚗", text: `${min} min ${bike ? "en bici" : "en coche"} · ${formatKm(km)}`, min };
+      }
+      clock += stop.travel.min;
+    }
+    const after = def.sunset ? Math.round(sunset - stop.minutes + 10) : (def.after || MEAL_AFTER[def.label]) ? toMin(def.after || MEAL_AFTER[def.label]) : null;
+    if (after && after > clock + 10) { stop.wait = after - clock; clock = after; }
+    stop.at = clock;
+    clock += stop.minutes;
+    prev = stop.endPoint || stop.point;
+    stops.push(stop);
+  });
+  return { ...plan, stops, startAt, endAt: clock };
+}
+
+let PLAN_LIST = [];
+const planById = (id) => PLAN_LIST.find((p) => p.id === id);
+
+function stopDone(plan, stop) {
+  if (stop.type === "ruta") return rewards.isCompleted(stop.route.id);
+  if (rewards.planVisit(plan.id, stop.key)) return true;
+  return stop.type === "lugar" && stop.cp ? rewards.hasStamp(stop.cp.id) : false;
+}
+
+function planProgress(plan) {
+  const done = plan.stops.filter((s) => stopDone(plan, s)).length;
+  const claimed = rewards.passportClaimed(`plan-${plan.id}`);
+  return { done, total: plan.stops.length, claimed, ready: done === plan.stops.length && !claimed };
+}
+
+function renderPlans() {
+  if (!PLAN_LIST.length) return;
+  $("#plansGrid").innerHTML = PLAN_LIST.map((plan) => {
+    const pr = planProgress(plan);
+    const shops = plan.stops.filter((s) => s.type === "comercio").length;
+    return `<button class="plan-card${pr.claimed ? " claimed" : pr.ready ? " ready" : ""}" type="button" style="--c:${plan.color}" data-plan="${plan.id}">
+      <span class="plan-cover">
+        <span class="plan-icon" aria-hidden="true">${plan.icon}</span>
+        <span class="plan-chips"><span>🕘 ${plan.duration}</span>${plan.tags.map((t) => `<span>${t}</span>`).join("")}</span>
+      </span>
+      <span class="plan-body">
+        <strong>${escapeHtml(plan.title)}</strong>
+        <small>📍 ${escapeHtml(plan.zone)} · ${hhmm(plan.startAt)}–${hhmm(plan.endAt)}</small>
+        <span class="plan-steps" aria-label="${plan.stops.length} paradas">${plan.stops.map((s) => `<i class="${stopDone(plan, s) ? "on" : ""}" title="${escapeHtml(s.title)}">${s.icon}</i>`).join('<b aria-hidden="true">›</b>')}</span>
+        <small>${plan.stops.length} paradas · ${shops} ${shops === 1 ? "comercio local" : "comercios locales"}</small>
+        <span class="plan-foot"><span>🎁 ${escapeHtml(plan.prize)}</span><span class="plan-count">${pr.claimed ? "✓ Conseguido" : pr.ready ? "¡Premio listo!" : `${pr.done}/${pr.total}`}</span></span>
+      </span>
+    </button>`;
+  }).join("");
+}
+
+function openPlan(id) {
+  const plan = planById(id);
+  if (!plan) return;
+  const pr = planProgress(plan);
+  const timeline = plan.stops.map((s, i) => {
+    const done = stopDone(plan, s);
+    const visit = rewards.planVisit(plan.id, s.key);
+    const actions = [];
+    if (s.type === "ruta") actions.push(`<button class="mini-button primary" type="button" data-open-route="${s.route.id}">Ver ruta</button>`);
+    else actions.push(`<button class="mini-button" type="button" data-plan-map-stop="${plan.id}|${i}">Ver en el mapa</button>`);
+    actions.push(`<a class="mini-button" href="${directionsUrl(s.point)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>`);
+    if (!done && s.type !== "ruta") {
+      actions.push(`<button class="mini-button stamp" type="button" data-plan-checkin="${plan.id}|${i}">📍 Sellar aquí</button>`);
+      actions.push(`<button class="mini-button ghost" type="button" data-plan-demo="${plan.id}|${i}" title="Prueba el sellado sin ir al lugar">🧪 Simular</button>`);
+    }
+    return `${s.travel ? `<li class="tl-travel"><span>${s.travel.icon} ${s.travel.text}</span></li>` : ""}
+      ${s.wait >= 20 ? `<li class="tl-travel free"><span>⏳ ${s.wait >= 60 ? formatDuration(s.wait / 60) : `${s.wait} min`} libres para ir sin prisa: descansa, pasea o toma algo</span></li>` : ""}
+      <li class="tl-item${done ? " done" : ""}${s.type === "comercio" ? " shop" : ""}">
+        <span class="tl-time">${hhmm(s.at)}</span>
+        <span class="tl-dot" aria-hidden="true">${s.icon}</span>
+        <div class="tl-body">
+          <span class="tl-kind">${escapeHtml(s.kind)} · ${s.minutes >= 60 ? formatDuration(s.minutes / 60) : `${s.minutes} min`}</span>
+          <strong>${escapeHtml(s.title)}</strong>
+          ${s.type === "comercio" ? `<span class="tl-tag">🛍️ Comercio local${s.business.cuisine ? ` · ${escapeHtml(s.business.cuisine)}` : ""}</span>` : ""}
+          ${s.note ? `<p class="tl-note">${escapeHtml(s.note)}</p>` : ""}
+          ${s.sunset ? '<p class="tl-note" data-plan-sunset>🌇 Mirando a qué hora se pone el sol…</p>' : ""}
+          ${s.offer ? `<p class="tl-offer">✦ Con Pasos: ${escapeHtml(s.offer.title)} en ${escapeHtml(s.offer.partner)} (${s.offer.cost} pts · ejemplo)</p>` : ""}
+          ${s.alts?.length ? `<p class="tl-alt">Otras opciones cerca: ${s.alts.map((b) => escapeHtml(b.name)).join(" · ")}</p>` : ""}
+          ${visit ? `<p class="tl-visit">✓ Sellado ${new Date(visit.date).toLocaleDateString("es-ES")}${visit.demo ? " · demo" : ""} · <code>${escapeHtml(visit.reference)}</code></p>` : ""}
+          <div class="tl-actions">${actions.join("")}</div>
+        </div>
+        <span class="tl-check" aria-label="${done ? "Hecho" : "Pendiente"}">${done ? "✓" : ""}</span>
+      </li>`;
+  }).join("");
+  const top = `<div class="passport-prize${pr.ready ? " ready" : ""}" style="--c:${plan.color}">
+      <span class="prize-emblem" aria-hidden="true">${plan.icon}</span>
+      <div class="prize-text">
+        <strong>Pasaporte del plan · ${pr.done}/${pr.total} paradas</strong>
+        <span class="level-mini-bar"><i style="width:${Math.round(pr.done / pr.total * 100)}%"></i></span>
+        <small>Premio: <b>${escapeHtml(plan.prize)}</b> + ${plan.bonus} pts${pr.claimed ? ` · conseguido el ${new Date(pr.claimed).toLocaleDateString("es-ES")}` : ""} · Cada comercio sellado suma +${BIZ_POINTS} pts</small>
+      </div>
+      ${pr.ready ? `<button class="primary-button" type="button" data-claim-plan="${plan.id}">🎁 Recoger premio</button>` : ""}
+    </div>
+    <div class="plan-toolbar">
+      <span class="plan-meta">🕘 ${hhmm(plan.startAt)} – ${hhmm(plan.endAt)} · 📍 ${escapeHtml(plan.zone)}</span>
+      <button class="secondary-button" type="button" data-plan-map="${plan.id}">🗺️ Ver el plan en el mapa</button>
+      <button class="secondary-button" type="button" data-plan-share="${plan.id}">Compartir plan ↗</button>
+    </div>
+    <ol class="timeline">${timeline}</ol>
+    <p class="small-note">Horarios orientativos: comprueba que los comercios estén abiertos y el estado de los senderos. Los comercios sugeridos son reales (OpenStreetMap) pero aún no son socios de Pasos.</p>`;
+  showCollection({ eyebrow: `PLAN · ${plan.duration.toUpperCase()}`, title: `${plan.icon} ${plan.title}`, intro: plan.intro, top, cards: null });
+  const sunsetStop = plan.stops.find((s) => s.sunset);
+  if (sunsetStop) {
+    fetchWeather(sunsetStop.point).then((w) => {
+      const el = $("[data-plan-sunset]");
+      if (el && w.daily.sunset?.[0]) el.textContent = `🌇 Hoy el sol se pone a las ${w.daily.sunset[0].slice(11, 16)}: llega con tiempo.`;
+    }).catch(() => $("[data-plan-sunset]")?.remove());
+  }
+}
+
+async function planCheckin(planId, index, demo = false) {
+  const plan = planById(planId);
+  const stop = plan?.stops[index];
+  if (!stop) return;
+  if (!demo) {
+    showToast("Comprobando dónde estás…");
+    let pos;
+    try { pos = await getPosition(); } catch { showToast("No pudimos acceder a tu ubicación. Revisa los permisos del navegador.", 5000); return; }
+    const here = [pos.coords.latitude, pos.coords.longitude];
+    const radius = stop.type === "comercio" ? 80 : (stop.cp?.radius || 150);
+    const d = distance(here, stop.point) - Math.min(pos.coords.accuracy || 0, 80) * .5;
+    if (d > radius) { showToast(`Estás a ${fmtDist(distance(here, stop.point))} de ${stop.title}. Acércate a menos de ${radius} m para sellar.`, 5500); return; }
+  }
+  const reference = checkins.referenceCode({ code: stop.type === "comercio" ? "COM" : "PLN" }, demo ? "demo" : "gps");
+  const result = rewards.recordPlanVisit(plan.id, stop.key, { method: "gps", demo, reference, points: stop.type === "comercio" ? BIZ_POINTS : 0 });
+  if (stop.type === "lugar" && stop.cp && !rewards.hasStamp(stop.cp.id)) rewards.claimStamp(stop.cp, { method: "gps", demo, reference }, ROUTES);
+  renderAll();
+  openPlan(plan.id);
+  showToast(stop.type === "comercio"
+    ? `${demo ? "Demo · " : ""}¡Sellado! +${result.points} pts. Enseña el código ${reference} en ${stop.title}.`
+    : `${demo ? "Demo · " : ""}¡${stop.title} sellado en tu plan!`, 6000);
+}
+
+function claimPlanPrize(id) {
+  const plan = planById(id);
+  if (!plan || !planProgress(plan).ready) return;
+  const result = rewards.claimPassport({ id: `plan-${plan.id}`, bonus: plan.bonus, offer: plan.offer }, ROUTES);
+  if (!result) return;
+  closeModal($("#collectionModal"));
+  renderAll();
+  const offer = rewards.PARTNER_OFFERS.find((o) => o.id === plan.offer);
+  showGeneric({
+    eyebrow: "¡PLAN COMPLETADO!",
+    title: `${plan.title}.`,
+    html: `<div class="celebration">
+      <div class="big-stamp" style="border-color:${plan.color};color:${plan.color}"><span>${plan.icon}</span><small>Plan</small><b>${new Date().toLocaleDateString("es-ES")}</b></div>
+      <div class="celebration-points"><span>✦</span><strong>+${result.points}</strong><small>puntos</small></div>
+      ${offer ? `<p>🎁 Regalo en tu cartera: <strong>${escapeHtml(offer.title)}</strong> en ${escapeHtml(offer.partner)} (socio de ejemplo).</p>` : ""}
+      <div class="detail-actions"><a class="primary-button" href="#recompensas" data-close>Ver mi cartera</a><button class="secondary-button" type="button" data-plan-share="${plan.id}">Compartir</button></div>
+    </div>`
+  });
+}
+
+function drawPlanOnMap(id, focusIndex = null) {
+  const plan = planById(id);
+  if (!plan || !map) return;
+  closeModal($("#collectionModal"));
+  if (ui.selected) closeRoute();
+  selectionLayer.clearLayers();
+  plan.stops.forEach((s, i) => {
+    if (s.type === "ruta") {
+      L.polyline(s.route.track, { pane: "selectedPane", color: "#fff", weight: 9, opacity: .95 }).addTo(selectionLayer);
+      L.polyline(s.route.track, { pane: "selectedPane", color: plan.color, weight: 5 }).addTo(selectionLayer);
+    }
+    L.marker(s.point, { pane: "selectedPane", icon: L.divIcon({ className: "poi-icon", html: `<span class="plan-pin" style="--c:${plan.color}">${i + 1}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
+      .bindPopup(`<div class="popup"><span class="popup-tag">${hhmm(s.at)} · ${escapeHtml(s.kind)}</span><strong>${escapeHtml(s.title)}</strong>${s.note ? `<p>${escapeHtml(s.note)}</p>` : ""}<div class="popup-links"><a href="${directionsUrl(s.point)}" target="_blank" rel="noreferrer">Cómo llegar ↗</a></div></div>`)
+      .addTo(selectionLayer);
+  });
+  goTo("explorar");
+  const target = focusIndex != null ? plan.stops[focusIndex] : null;
+  setTimeout(() => {
+    if (target) map.setView(target.point, 16);
+    else map.fitBounds(L.latLngBounds(plan.stops.flatMap((s) => s.type === "ruta" ? s.route.track.flat() : [s.point])), { padding: [40, 40] });
+  }, 350);
+  showToast(`${plan.icon} ${plan.title}: paradas numeradas en el mapa`);
+}
+
+async function sharePlan(id) {
+  const plan = planById(id);
+  if (!plan) return;
+  const url = new URL(location.href);
+  url.hash = ""; url.search = `?ref=${rewards.getState().referralCode}`;
+  const text = `${plan.icon} ${plan.title} (La Palma)\n` + plan.stops.map((s) => `${hhmm(s.at)} ${s.icon} ${s.title}`).join("\n") + `\n\nPlan completo en Pasos 👇 #LaPalma #PasosLaPalma`;
+  if (navigator.share) {
+    try { await navigator.share({ title: plan.title, text, url: url.href }); return; } catch (err) { if (err.name === "AbortError") return; }
+  }
+  copyText(`${text}\n${url.href}`, "Plan copiado: pégalo en WhatsApp o en tus redes");
+}
+
 // ---------- render global ----------
 function renderAll() {
+  renderPlans();
   renderRouteList();
   renderRewards();
   renderPassport();
@@ -1938,6 +2293,23 @@ function bindEvents() {
     if (dismiss) { ui.dismissed.add(dismiss.dataset.stampDismiss); hideNearbyBanner(); return; }
     const clear = t.closest("[data-clear]");
     if (clear) { clearFilter(clear.dataset.clear); return; }
+    const planBtn = t.closest("[data-plan]");
+    if (planBtn) { openPlan(planBtn.dataset.plan); return; }
+    const claimPlan = t.closest("[data-claim-plan]");
+    if (claimPlan) { claimPlanPrize(claimPlan.dataset.claimPlan); return; }
+    const planMap = t.closest("[data-plan-map]");
+    if (planMap) { drawPlanOnMap(planMap.dataset.planMap); return; }
+    const planStop = t.closest("[data-plan-map-stop]");
+    if (planStop) { const [pid, i] = planStop.dataset.planMapStop.split("|"); drawPlanOnMap(pid, Number(i)); return; }
+    const planCheck = t.closest("[data-plan-checkin], [data-plan-demo]");
+    if (planCheck) {
+      const demo = planCheck.hasAttribute("data-plan-demo");
+      const [pid, i] = (demo ? planCheck.dataset.planDemo : planCheck.dataset.planCheckin).split("|");
+      planCheckin(pid, Number(i), demo);
+      return;
+    }
+    const planShare = t.closest("[data-plan-share]");
+    if (planShare) { sharePlan(planShare.dataset.planShare); return; }
     const book = t.closest("[data-passport]");
     if (book) { openPassport(book.dataset.passport); return; }
     const prize = t.closest("[data-claim-passport]");
@@ -2066,7 +2438,7 @@ function bindEvents() {
   $("#downloadCard").addEventListener("click", async () => { await downloadCard(); showToast("Imagen descargada"); });
 
   // Navegación activa
-  const sections = ["explorar", "pasaporte", "lugares", "recompensas", "comercios"].map((id) => document.getElementById(id));
+  const sections = ["pasaporte", "planes", "explorar", "lugares", "recompensas", "comercios"].map((id) => document.getElementById(id));
   const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) $$(".nav-link, .tabbar a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${entry.target.id}`));
@@ -2099,6 +2471,7 @@ function init() {
   }
   renderStats();
   renderQuickTiles();
+  PLAN_LIST = PLANS.map(resolvePlan);
   buildSearchIndex();
   fillMunicipalitySelects();
   renderFooter();

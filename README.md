@@ -38,6 +38,15 @@ apunta a la dirección desde la que se genera.
   - **GPS**: «Estoy aquí» o «Avísame al llegar» (también durante una ruta) si estás dentro del radio.
   - **Código impreso** (p. ej. `MIR-4B9U0`) para quien no pueda escanear.
   - Cada sello genera un **código de referencia** (`PAS-MIR1812-Q7K2D`) y suma puntos una sola vez.
+- **Pasaportes por niveles**: Senderista principiante → explorador → Montañero → Leyenda, y Ciclista.
+  5 rutas cada uno; al completarlo, puntos extra y un cupón regalo en un comercio.
+- **Planes de un día** (7): rutas, lugares y comercios locales encadenados con horario realista (comida desde
+  las 13:00, atardecer calculado según la fecha, desplazamientos en coche, bici o a pie). Los comercios se eligen
+  de los datos reales cercanos a cada parada, con alternativas. Cada plan tiene su pasaporte: se sella cada
+  parada por GPS (los comercios suman +10 pts y dan un código para enseñar en el local) y al completarlo hay premio.
+  Se definen en `PLANS` dentro de `js/app.js`.
+- **Tarjetas que giran** en listados, pasaportes y ficha de ruta: delante lo esencial, detrás tiempo actual,
+  dificultad, descripción y cómo llegar.
 - **Cupones con QR** para que el comercio los escanee al canjear.
 
 ## Estructura
