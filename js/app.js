@@ -604,6 +604,7 @@ function renderDetail(route) {
     <h2 class="detail-title">${escapeHtml(route.name)}</h2>
     <p class="detail-sub">${escapeHtml(route.municipality || "")}${route.endMunicipality && route.endMunicipality !== route.municipality ? " → " + escapeHtml(route.endMunicipality) : ""} · ${route.circular ? "Circular" : "Lineal"} · <span class="difficulty ${difficultyClass(route.difficulty)}">${route.difficulty}${route.difficultyEstimated ? " (estimada)" : ""}</span></p>
     ${routeCard(route, { wide: true })}
+    <button class="sheet-open-button" type="button" data-sheet="${route.id}"><span aria-hidden="true">🏔️</span><span><strong>Ver recorrido completo</strong><small>Mapa satélite, perfil, pendientes, puntos, fotos y 3D</small></span><b aria-hidden="true">›</b></button>
     ${family ? '<p class="family-note">👨‍👩‍👧 <strong>Apta para ir en familia.</strong> Vigila a los peques en los bordes.</p>' : ""}
     ${route.status || route.warning ? `<div class="notice${route.status ? " warn" : ""}">${route.status ? `<strong>${escapeHtml(route.status)}.</strong> ` : ""}${escapeHtml(route.warning || "")} <a href="https://www.senderosdelapalma.es/senderos/estado-de-los-senderos/" target="_blank" rel="noreferrer">Estado oficial ↗</a></div>` : ""}
     <div class="reward-strip">
@@ -721,11 +722,11 @@ async function loadHeaderWeather() {
   }
 }
 
-async function loadRouteWeather(route) {
-  const box = $("#routeWeather");
+async function loadRouteWeather(route, box = $("#routeWeather")) {
+  if (!box) return;
   try {
     const w = await fetchWeather(route.start, route.profile[0]);
-    if (ui.selected !== route.id || !box.isConnected) return;
+    if (!box.isConnected) return;
     const [icon, text] = WEATHER[w.current.weather_code] || ["⛅", ""];
     const days = w.daily.time.map((t, i) => {
       const [di] = WEATHER[w.daily.weather_code[i]] || ["⛅"];
@@ -1611,7 +1612,7 @@ function routeCardDetail(r, wide) {
       </div>
       <p class="cm-text">${escapeHtml(describeRoute(r))}</p>
       <div class="cm-actions">
-        ${wide ? "" : `<button class="primary-button" type="button" data-open-route="${r.id}">Ver la ruta</button>`}
+        <button class="primary-button" type="button" data-sheet="${r.id}">🏔️ Ver recorrido</button>
         <a class="secondary-button" href="${directionsUrl(r.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
       </div>
     </div>`;
@@ -1656,7 +1657,7 @@ const NOT_PHOTO = /\b(map|mapa|plano|logo|escudo|coat of arms|diagram|flag|bande
 async function nearbyPhotos(lat, lon, radius = 2500) {
   const key = `${lat.toFixed(3)},${lon.toFixed(3)},${radius}`;
   if (photoCache.has(key)) return photoCache.get(key);
-  const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=${lat}|${lon}&ggsradius=${radius}&ggslimit=30&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName`;
+  const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=${lat}|${lon}&ggsradius=${radius}&ggslimit=30&prop=imageinfo|coordinates&iiprop=url|mime|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName`;
   const job = fetch(url).then((r) => r.json()).then((data) => Object.values(data.query?.pages || {})
     .filter((p) => p.imageinfo?.[0]?.mime === "image/jpeg" && !NOT_PHOTO.test(p.title))
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
@@ -1666,7 +1667,7 @@ async function nearbyPhotos(lat, lon, radius = 2500) {
       const meta = info.extmetadata || {};
       const strip = (html) => { const d = document.createElement("div"); d.innerHTML = html || ""; return d.textContent.trim(); };
       const src = info.thumburl || info.url;
-      return { src, thumb: src.includes("/960px-") ? src.replace("/960px-", "/250px-") : src, page: info.descriptionurl, author: strip(meta.Artist?.value).slice(0, 60) || "Autor desconocido", license: strip(meta.LicenseShortName?.value) };
+      return { lat: p.coordinates?.[0]?.lat, lon: p.coordinates?.[0]?.lon, src, thumb: src.includes("/960px-") ? src.replace("/960px-", "/250px-") : src, page: info.descriptionurl, author: strip(meta.Artist?.value).slice(0, 60) || "Autor desconocido", license: strip(meta.LicenseShortName?.value) };
     })).catch(() => []);
   photoCache.set(key, job);
   return job;
@@ -2304,6 +2305,8 @@ function handleHash() {
     setTimeout(() => claimCheckpoint(cp, "qr"), 500);
     return;
   }
+  const ficha = location.hash.match(/^#ficha=([\w.-]+)/);
+  if (ficha && routeById(ficha[1])) { openRouteSheet(ficha[1]); return; }
   const match = location.hash.match(/^#ruta=([\w.-]+)/);
   if (match && routeById(match[1])) {
     openRoute(match[1], { scroll: false });
@@ -2469,6 +2472,8 @@ function bindEvents() {
     if (book) { openPassport(book.dataset.passport); return; }
     const prize = t.closest("[data-claim-passport]");
     if (prize) { claimPassportPrize(prize.dataset.claimPassport); return; }
+    const sheetBtn = t.closest("[data-sheet]");
+    if (sheetBtn) { openRouteSheet(sheetBtn.dataset.sheet); return; }
     const openR = t.closest("[data-open-route]");
     if (openR) {
       closeCardModal(true);
@@ -2622,9 +2627,618 @@ function bindEvents() {
 
 // ---------- arranque ----------
 // ---------- versión (súbela en cada publicación, junto a VERSION de sw.js) ----------
-const APP_VERSION = "0.8";
+// ---------- ficha completa de la ruta: mapa, relieve, perfil, puntos, fotos y 3D ----------
+const SLOPE_STEPS = [[5, "#3f9a4a", "< 5 %"], [10, "#a3c13a", "5–10 %"], [15, "#e3a51a", "10–15 %"], [20, "#e0712c", "15–20 %"], [Infinity, "#c0392b", "> 20 %"]];
+const slopeColor = (g) => SLOPE_STEPS.find(([max]) => Math.abs(g) < max)[1];
+const sheet = { route: null, an: null, wps: [], map: null, layers: {}, cursor: null, gl: null, fly: null, flyT: 0, photos: [], prevHash: "", returnFocus: null };
+
+function niceStep(raw) {
+  const p = 10 ** Math.floor(Math.log10(raw || 1));
+  return [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw) || 10 * p;
+}
+function bearing([la1, lo1], [la2, lo2]) {
+  const r = Math.PI / 180;
+  const y = Math.sin((lo2 - lo1) * r) * Math.cos(la2 * r);
+  const x = Math.cos(la1 * r) * Math.sin(la2 * r) - Math.sin(la1 * r) * Math.cos(la2 * r) * Math.cos((lo2 - lo1) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
+// Perfil remuestreado, pendientes suavizadas y reparto subida/llano/bajada.
+function routeAnalysis(route, n = 300) {
+  const p = route.profile, m = p.length;
+  const pos = samplesAlong(route, n);
+  const at = (x) => { const a = Math.floor(x), b = Math.min(m - 1, a + 1); return p[a] + (p[b] - p[a]) * (x - a); };
+  const elev = pos.map((_, i) => at(i / (n - 1) * (m - 1)));
+  const dx = route.km * 1000 / (m - 1);
+  const w = Math.max(1, Math.round(150 / dx));
+  const grade = p.map((_, i) => { const a = Math.max(0, i - w), b = Math.min(m - 1, i + w); return b > a ? (p[b] - p[a]) / ((b - a) * dx) * 100 : 0; });
+  const slope = pos.map((_, i) => grade[Math.round(i / (n - 1) * (m - 1))]);
+  const share = { up: 0, flat: 0, down: 0 };
+  grade.forEach((g) => { share[g > 3 ? "up" : g < -3 ? "down" : "flat"]++; });
+  Object.keys(share).forEach((k) => { share[k] = Math.round(share[k] / m * 100); });
+  return { n, pos, elev, slope, share, maxUp: Math.max(0, ...grade), maxDown: Math.max(0, ...grade.map((g) => -g)) };
+}
+
+// Lugares, sellos y comercios junto al trazado, ordenados por su kilómetro.
+function routeWaypoints(route, an) {
+  const lats = an.pos.map((q) => q[0]), lons = an.pos.map((q) => q[1]);
+  const box = [Math.min(...lats) - .004, Math.max(...lats) + .004, Math.min(...lons) - .005, Math.max(...lons) + .005];
+  const inBox = (la, lo) => la >= box[0] && la <= box[1] && lo >= box[2] && lo <= box[3];
+  const nearest = (pt) => { let bi = 0, bd = Infinity; an.pos.forEach((q, i) => { const d = distance(pt, q); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
+  const seen = new Set();
+  const out = [];
+  PLACES.forEach((p) => {
+    if (!inBox(p.lat, p.lon) || p.cat === "avituallamiento") return;
+    const [i, d] = nearest([p.lat, p.lon]);
+    const key = normalize(p.name);
+    if (d > 300 || seen.has(key)) return;
+    seen.add(key);
+    const cat = PLACE_CATS[p.cat] || {};
+    out.push({ kind: "lugar", id: p.id, name: p.name, icon: cat.icon || "📍", type: PLACE_SINGULAR[p.cat] || cat.label || "Lugar", lat: p.lat, lon: p.lon, i, d, cp: checkpointByPlace.get(p.id) });
+  });
+  const biz = [];
+  BUSINESSES.forEach((b) => {
+    if (!inBox(b.lat, b.lon)) return;
+    const [i, d] = nearest([b.lat, b.lon]);
+    if (d > 350) return;
+    const k = BIZ_KINDS[b.kind] || {};
+    biz.push({ kind: "comercio", id: b.id, name: b.name, icon: k.icon || "🛍️", type: k.label || "Comercio local", lat: b.lat, lon: b.lon, i, d, biz: b });
+  });
+  biz.sort((a, b) => a.d - b.d);
+  return [...out.slice(0, 24), ...biz.slice(0, 8)].sort((a, b) => a.i - b.i);
+}
+
+const kmAt = (route, an, i) => route.km * i / (an.n - 1);
+const kmText = (v) => `km ${v.toLocaleString("es-ES", { maximumFractionDigits: 1 })}`;
+
+function sheetProfileHtml(route, an) {
+  const W = 1000, H = 240;
+  const min = Math.min(...an.elev), max = Math.max(...an.elev);
+  const step = niceStep(Math.max(20, (max - min) / 4));
+  const lo = Math.floor(min / step) * step, hi = Math.max(lo + step, Math.ceil(max / step) * step);
+  const y = (e) => H - (e - lo) / (hi - lo) * H;
+  const x = (i) => i / (an.n - 1) * W;
+  const line = an.elev.map((e, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(e).toFixed(1)}`).join("");
+  const stops = an.slope.filter((_, i) => i % 3 === 0 || i === an.n - 1).map((g, k, arr) => `<stop offset="${(k / (arr.length - 1)).toFixed(4)}" stop-color="${slopeColor(g)}"/>`).join("");
+  const yTicks = [];
+  for (let v = lo; v <= hi + .1; v += step) yTicks.push(v);
+  const kStep = niceStep(route.km / 6);
+  const xTicks = [];
+  for (let k = 0; k <= route.km + .001; k += kStep) xTicks.push(k);
+  sheet.profileScale = { lo, hi };
+  const dots = sheet.wps.filter((w) => w.kind === "lugar").map((w) => `<button type="button" class="sp-wp${w.cp ? " stamp" : ""}" data-sw="${sheet.wps.indexOf(w)}" style="left:${(w.i / (an.n - 1) * 100).toFixed(2)}%;top:${(y(an.elev[w.i]) / H * 100).toFixed(2)}%" title="${escapeHtml(w.name)} · ${kmText(kmAt(route, an, w.i))}" aria-label="${escapeHtml(w.name)}">${w.icon}</button>`).join("");
+  return `<div class="sp" id="sheetProfile">
+    <div class="sp-y" aria-hidden="true">${yTicks.map((v) => `<span style="top:${((1 - (v - lo) / (hi - lo)) * 100).toFixed(2)}%">${formatNumber(v)} m</span>`).join("")}</div>
+    <div class="sp-plot" id="sheetPlot" role="img" aria-label="Perfil de altura: de ${formatM(route.minEle)} a ${formatM(route.maxEle)}">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="spGrad" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0">${stops}</linearGradient></defs>
+        ${yTicks.map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6dc" vector-effect="non-scaling-stroke"/>`).join("")}
+        <path d="${line}L${W},${H}L0,${H}Z" fill="url(#spGrad)" fill-opacity=".3"/>
+        <path d="${line}" fill="none" stroke="url(#spGrad)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      ${dots}
+      <div class="sp-cursor" id="sheetCursor" hidden><i></i><span class="sp-tip" id="sheetTip"></span></div>
+    </div>
+    <div class="sp-x" aria-hidden="true">${xTicks.map((k) => `<span style="left:${(k / route.km * 100).toFixed(2)}%">${k.toLocaleString("es-ES", { maximumFractionDigits: 1 })} km</span>`).join("")}</div>
+  </div>`;
+}
+
+function routeExtras(route) {
+  const passports = PASSPORTS.filter((p) => p.routes.includes(route.id));
+  const plans = PLANS.filter((p) => p.stops.some((s) => s.ruta === route.id));
+  return { passports, plans };
+}
+
+function sheetHtml(route, an) {
+  const time = formatDuration(rewards.estimateHours(route));
+  const fav = rewards.getState().favorites.includes(route.id);
+  const done = rewards.isCompleted(route.id);
+  const loop = route.circular || distance(route.start, route.end) < 200;
+  const stamps = sheet.wps.filter((w) => w.cp);
+  const bizNear = nearbyBusinesses(route);
+  const { passports, plans } = routeExtras(route);
+  const stat = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
+  return `
+  <header class="sheet-bar">
+    <button class="sheet-back" type="button" data-sheet-close>‹ Volver</button>
+    <strong class="sheet-bar-title">${escapeHtml(route.name)}</strong>
+    <div class="sheet-bar-actions">
+      <button type="button" class="sheet-icon${fav ? " active" : ""}" data-sheet-fav aria-pressed="${fav}" title="Guardar en favoritas">${fav ? "♥" : "♡"}<span>Guardar</span></button>
+      <button type="button" class="sheet-icon" data-sheet-share title="Compartir">↗<span>Compartir</span></button>
+    </div>
+  </header>
+  <div class="sheet-main">
+    <section class="sheet-left">
+      <p class="eyebrow">${ACTIVITY[route.activity].icon} ${ACTIVITY[route.activity].label.toUpperCase()}${route.code ? ` · ${escapeHtml(route.code.toUpperCase())}` : ""}${route.tops ? " · ⭐ TOP 2026" : ""}</p>
+      <h1 class="sheet-title" id="sheetTitle">${escapeHtml(route.name)}</h1>
+      <p class="sheet-sub">📍 ${escapeHtml(route.municipality || "La Palma")}${route.endMunicipality && route.endMunicipality !== route.municipality ? ` → ${escapeHtml(route.endMunicipality)}` : ""}${isFamily(route) ? " · 👨‍👩‍👧 Apta para familias" : ""}${done ? " · ✓ Ya la hiciste" : ""}</p>
+      <div class="sheet-kpis">
+        <div><span>Distancia</span><b>${formatKm(route.km)}</b></div>
+        <div><span>Desnivel +</span><b>${formatM(route.up)}</b></div>
+        <div><span>Tiempo</span><b>${time}</b></div>
+        <div><span>Dificultad</span><b class="difficulty ${difficultyClass(route.difficulty)}">${DIFF_FACE[route.difficulty] || ""} ${escapeHtml(route.difficulty)}</b></div>
+      </div>
+      ${route.status || route.warning ? `<div class="notice${route.status ? " warn" : ""}">${route.status ? `<strong>${escapeHtml(route.status)}.</strong> ` : ""}${escapeHtml(route.warning || "")}</div>` : ""}
+      <div class="sheet-map-wrap">
+        <div class="sheet-map" id="sheetMap"></div>
+        <div class="sheet-3d" id="sheet3d" hidden><div id="sheet3dMap"></div></div>
+        <div class="sheet-map-tools">
+          <div class="seg" role="group" aria-label="Tipo de mapa">
+            <button type="button" data-sheet-base="satelite" class="active">🛰️ Satélite</button>
+            <button type="button" data-sheet-base="relieve">⛰️ Relieve</button>
+          </div>
+          <button type="button" class="tool-3d" id="sheet3dButton" data-sheet-3d>3D</button>
+        </div>
+        <button type="button" class="sheet-fly" id="sheetFly" data-sheet-fly hidden>▶ Recorrer la ruta en 3D</button>
+      </div>
+      <div class="sheet-profile-head">
+        <h2>Perfil de altura</h2>
+        <small>Pasa el dedo o el ratón por el perfil o por la ruta</small>
+      </div>
+      ${sheetProfileHtml(route, an)}
+      <div class="slope-legend"><span>Pendiente:</span>${SLOPE_STEPS.map(([, c, l]) => `<i style="--c:${c}">${l}</i>`).join("")}</div>
+      <div class="share-bar" aria-label="Reparto del recorrido">
+        ${[["up", "↗", "Subida"], ["flat", "→", "Llano"], ["down", "↘", "Bajada"]].filter(([k]) => an.share[k] > 0).map(([k, ico, label]) => `<span style="flex:${an.share[k]}" class="${k}" title="${label}: ${an.share[k]} % del recorrido">${ico} <em>${label}</em> ${an.share[k]} %</span>`).join("")}
+      </div>
+
+      <h2 class="sheet-h">Puntos del recorrido <small>${sheet.wps.length + 2}</small></h2>
+      <ol class="wp-list">
+        <li><button type="button" data-sw="start"><span class="wp-ico start">▶</span><span><strong>${loop ? "Inicio y final" : "Inicio"}</strong><small>km 0 · ${formatM(an.elev[0])}</small></span></button></li>
+        ${sheet.wps.map((w, k) => `<li><button type="button" data-sw="${k}"><span class="wp-ico${w.kind === "comercio" ? " biz" : ""}">${w.icon}</span><span><strong>${escapeHtml(w.name)}</strong><small>${kmText(kmAt(route, an, w.i))} · ${escapeHtml(w.type)}${w.kind === "lugar" ? ` · ${formatM(an.elev[w.i])}` : " · comercio local"}${w.d > 60 ? ` · a ${Math.round(w.d / 10) * 10} m del camino` : ""}</small></span>${w.cp ? `<b class="wp-badge${rewards.hasStamp(w.cp.id) ? " got" : ""}">${rewards.hasStamp(w.cp.id) ? "✓ sello" : `🏅 +${w.cp.points}`}</b>` : ""}</button></li>`).join("")}
+        ${loop ? "" : `<li><button type="button" data-sw="end"><span class="wp-ico end">🏁</span><span><strong>Final</strong><small>${kmText(route.km)} · ${formatM(an.elev[an.n - 1])}</small></span></button></li>`}
+      </ol>
+
+      <h2 class="sheet-h">Fotos de la zona</h2>
+      <div class="sheet-photos" id="sheetPhotos"><p class="small-note">Buscando fotos hechas cerca del recorrido…</p></div>
+    </section>
+
+    <aside class="sheet-side">
+      <div class="sheet-cta">
+        ${route.guided ? '<button class="primary-button" type="button" disabled>🔒 Solo con guía autorizado</button>' : '<button class="primary-button" type="button" data-sheet-start>▶ Empezar ruta</button>'}
+        <button class="secondary-button" type="button" data-sheet-gpx>⬇ Descargar GPX <small>para tu GPS o reloj</small></button>
+        <a class="secondary-button" href="${directionsUrl(route.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar al inicio</a>
+        ${route.guided ? "" : '<button class="link-button" type="button" data-sheet-demo>🧪 Probar el recorrido en demo</button>'}
+      </div>
+
+      <div class="sheet-card reward">
+        <p class="reward-kicker">✦ RECOMPENSA</p>
+        <strong>${route.guided ? "Experiencia guiada" : `+${rewards.routePoints(route)} puntos`}${stamps.length ? ` y ${stamps.length} ${stamps.length === 1 ? "sello" : "sellos"}` : ""}</strong>
+        <small>${route.guided ? "No suma puntos por libre." : done ? "Ya la completaste: repetirla da la mitad." : "Al completarla verificada con GPS."}</small>
+        ${passports.map((p) => { const st = passportState(p); return `<button type="button" class="sheet-link" data-passport="${p.id}">${p.icon} Pasaporte <b>${escapeHtml(p.name)}</b> · ${st.done}/${st.total}</button>`; }).join("")}
+        ${plans.map((p) => `<button type="button" class="sheet-link" data-plan="${p.id}">${p.icon} Parte del plan <b>${escapeHtml(p.title)}</b></button>`).join("")}
+      </div>
+
+      <div class="sheet-card">
+        <h3>Datos de la ruta</h3>
+        <div class="sheet-stats">
+          ${stat("Distancia", formatKm(route.km))}
+          ${stat("Tipo", loop ? "🔁 Circular" : "➡️ Lineal")}
+          ${stat("Desnivel positivo", `↗ ${formatM(route.up)}`)}
+          ${stat("Desnivel negativo", `↘ ${formatM(route.down)}`)}
+          ${stat("Altitud máxima", formatM(route.maxEle))}
+          ${stat("Altitud mínima", formatM(route.minEle))}
+          ${stat("Pendiente máx. subiendo", `${Math.round(an.maxUp)} %`)}
+          ${stat("Pendiente máx. bajando", `${Math.round(an.maxDown)} %`)}
+          ${stat("Dificultad", `${escapeHtml(route.difficulty)}${route.difficultyEstimated ? " (est.)" : ""}`)}
+          ${stat("Tiempo estimado", time)}
+        </div>
+      </div>
+
+      <div class="sheet-card">
+        <h3>El tiempo en el inicio</h3>
+        <div class="weather-box" id="sheetWeather">Cargando previsión…</div>
+      </div>
+
+      ${bizNear.length ? `<div class="sheet-card">
+        <h3>Come y compra cerca</h3>
+        <p class="small-note">Comercios de la isla al inicio o al final de la ruta.</p>
+        <div class="mini-list">${bizNear.map(({ b, d }) => `<a class="mini-item" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name} ${b.municipality || "La Palma"}`)}" target="_blank" rel="noreferrer"><span class="mini-icon">${(BIZ_KINDS[b.kind] || {}).icon || "🛍️"}</span><span><strong>${escapeHtml(b.name)}</strong><small>${(BIZ_KINDS[b.kind] || {}).label || ""} · ${escapeHtml(b.municipality || "")}${d ? ` · ${d < 1000 ? Math.round(d / 10) * 10 + " m" : formatKm(d / 1000)}` : " · en el sendero"}</small></span></a>`).join("")}</div>
+      </div>` : ""}
+
+      <p class="small-note">Fuente: ${escapeHtml(route.origin)}. <a href="${escapeHtml(route.source)}" target="_blank" rel="noreferrer">${escapeHtml(route.sourceLabel || "Ficha oficial")} ↗</a><br>Perfil y pendientes calculados con modelo digital del terreno: son orientativos. Consulta el estado del sendero antes de salir.</p>
+    </aside>
+  </div>
+  <div class="lightbox" id="sheetLightbox" hidden>
+    <button type="button" class="lb-close" data-lb-close aria-label="Cerrar foto">×</button>
+    <button type="button" class="lb-nav prev" data-lb-step="-1" aria-label="Foto anterior">‹</button>
+    <figure><img id="lbImg" alt=""><figcaption id="lbCaption"></figcaption></figure>
+    <button type="button" class="lb-nav next" data-lb-step="1" aria-label="Foto siguiente">›</button>
+  </div>`;
+}
+
+function sheetEl() {
+  let el = $("#routeSheet");
+  if (el) return el;
+  el = document.createElement("div");
+  el.id = "routeSheet";
+  el.className = "route-sheet";
+  el.hidden = true;
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-labelledby", "sheetTitle");
+  document.body.append(el);
+  el.addEventListener("click", onSheetClick);
+  document.addEventListener("keydown", (e) => {
+    if (el.hidden || e.key !== "Escape") return;
+    if ($$(".modal:not([hidden])").length || (cardModal.el && !cardModal.el.hidden)) return;
+    if (!$("#sheetLightbox").hidden) { $("#sheetLightbox").hidden = true; return; }
+    closeRouteSheet();
+  });
+  return el;
+}
+
+function openRouteSheet(id) {
+  const route = routeById(id);
+  if (!route) return;
+  closeCardModal(true);
+  closeModal($("#collectionModal"));
+  const el = sheetEl();
+  stopFly();
+  sheet.route = route;
+  sheet.an = routeAnalysis(route);
+  sheet.wps = routeWaypoints(route, sheet.an);
+  sheet.photos = [];
+  sheet.flyT = 0;
+  if (el.hidden) { sheet.returnFocus = document.activeElement; sheet.prevHash = location.hash; }
+  el.innerHTML = sheetHtml(route, sheet.an);
+  el.hidden = false;
+  el.scrollTop = 0;
+  document.body.classList.add("sheet-open");
+  history.replaceState(null, "", `#ficha=${route.id}`);
+  initSheetMap(route, sheet.an);
+  bindSheetProfile();
+  loadRouteWeather(route, $("#sheetWeather"));
+  loadSheetPhotos(route);
+  setTimeout(() => $(".sheet-back", el).focus({ preventScroll: true }), 30);
+}
+
+function closeRouteSheet() {
+  const el = $("#routeSheet");
+  if (!el || el.hidden) return;
+  stopFly();
+  el.hidden = true;
+  document.body.classList.remove("sheet-open");
+  if (sheet.map) { sheet.map.remove(); sheet.map = null; }
+  if (sheet.gl) { sheet.gl.remove(); sheet.gl = null; }
+  history.replaceState(null, "", sheet.prevHash && !sheet.prevHash.startsWith("#ficha=") ? sheet.prevHash : location.pathname + location.search);
+  sheet.returnFocus?.focus?.({ preventScroll: true });
+}
+
+function wpIcon(html, cls) {
+  return L.divIcon({ className: `sheet-pin ${cls || ""}`, html, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
+}
+
+function initSheetMap(route, an) {
+  if (sheet.map) { sheet.map.remove(); sheet.map = null; }
+  const m = L.map("sheetMap", { zoomControl: false, preferCanvas: true });
+  sheet.map = m;
+  L.control.zoom({ position: "bottomright" }).addTo(m);
+  L.control.scale({ imperial: false, position: "bottomleft" }).addTo(m);
+  sheet.layers = {
+    satelite: L.layerGroup([
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, crossOrigin: true, attribution: "Imágenes &copy; Esri, Maxar, Earthstar Geographics" }),
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, crossOrigin: true, opacity: .9 })
+    ]),
+    relieve: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, subdomains: "abc", crossOrigin: true, attribution: 'Mapa: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM | Estilo: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' })
+  };
+  setSheetBase("satelite");
+
+  // Trazado: borde blanco y color según la pendiente de cada tramo.
+  L.polyline(route.track, { color: "#fff", weight: 9, opacity: .95, lineCap: "round", lineJoin: "round", interactive: false }).addTo(m);
+  const flat = [];
+  let total = 0;
+  route.track.forEach((chain) => chain.forEach((p, j) => {
+    if (flat.length && j > 0) total += distance(flat[flat.length - 1].p, p);
+    flat.push({ p, d: total, start: j === 0 });
+  }));
+  const segs = [];
+  let cur = null, prev = null;
+  for (const pt of flat) {
+    const color = slopeColor(an.slope[Math.min(an.n - 1, Math.round(pt.d / (total || 1) * (an.n - 1)))]);
+    if (!cur || pt.start || color !== cur.color) { cur = { color, pts: pt.start || !prev ? [] : [prev] }; segs.push(cur); }
+    cur.pts.push(pt.p);
+    prev = pt.p;
+  }
+  segs.forEach((s) => s.pts.length > 1 && L.polyline(s.pts, { color: s.color, weight: 5, lineCap: "round", lineJoin: "round", interactive: false }).addTo(m));
+
+  // Flechas de sentido y kilómetros.
+  const arrows = Math.min(14, Math.max(4, Math.round(route.km)));
+  for (let k = 1; k < arrows; k++) {
+    const i = Math.round((k - .5) / arrows * (an.n - 1));
+    const b = bearing(an.pos[Math.max(0, i - 2)], an.pos[Math.min(an.n - 1, i + 2)]);
+    L.marker(an.pos[i], { icon: L.divIcon({ className: "dir-arrow", html: `<span style="transform:rotate(${b}deg)">▲</span>`, iconSize: [14, 14], iconAnchor: [7, 7] }), interactive: false, keyboard: false }).addTo(m);
+  }
+  const kStep = niceStep(route.km / 10) < 1 ? 1 : niceStep(route.km / 10);
+  for (let k = kStep; k < route.km - kStep / 3; k += kStep) {
+    L.marker(an.pos[Math.round(k / route.km * (an.n - 1))], { icon: L.divIcon({ className: "km-mark", html: `<span>${k}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(m);
+  }
+
+  // Inicio, final y puntos del recorrido.
+  const loop = route.circular || distance(route.start, route.end) < 200;
+  L.marker(an.pos[an.n - 1], { icon: wpIcon("🏁", "end"), title: "Final", zIndexOffset: 500 }).addTo(m).bindPopup(`<strong>${loop ? "Inicio y final" : "Final"}</strong><br>${kmText(route.km)}`);
+  if (!loop) L.marker(an.pos[0], { icon: wpIcon("▶", "start"), title: "Inicio", zIndexOffset: 600 }).addTo(m).bindPopup(`<strong>Inicio</strong><br><a href="${directionsUrl(route.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>`);
+  else L.marker(an.pos[0], { icon: wpIcon("▶", "start"), title: "Inicio y final", zIndexOffset: 600 }).addTo(m).bindPopup(`<strong>Inicio y final</strong><br><a href="${directionsUrl(route.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>`);
+  sheet.wpMarkers = sheet.wps.map((w) => L.marker([w.lat, w.lon], { icon: wpIcon(w.icon, w.kind === "comercio" ? "biz" : w.cp ? "stamp" : ""), title: w.name }).addTo(m)
+    .bindPopup(`<strong>${escapeHtml(w.name)}</strong><br><small>${escapeHtml(w.type)} · ${kmText(kmAt(route, an, w.i))}</small>${w.cp ? `<br>🏅 Sello: +${w.cp.points} pts` : ""}${w.kind === "comercio" ? `<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${w.name} ${w.biz.municipality || "La Palma"}`)}" target="_blank" rel="noreferrer">Ver comercio ↗</a>` : ""}`));
+
+  sheet.cursor = L.circleMarker(an.pos[0], { radius: 8, color: "#fff", weight: 3, fillColor: "#1f3b2e", fillOpacity: 1, interactive: false });
+  sheet.photoLayer = L.layerGroup().addTo(m);
+  const fit = () => { m.invalidateSize(); m.fitBounds(L.latLngBounds(an.pos), { padding: [36, 36] }); };
+  fit();
+  setTimeout(fit, 120);
+
+  // Pasar por encima del trazado mueve el cursor del perfil.
+  const onMove = (e) => {
+    const pt = e.containerPoint;
+    let bi = -1, bd = 26;
+    an.pos.forEach((q, i) => { const d = m.latLngToContainerPoint(q).distanceTo(pt); if (d < bd) { bd = d; bi = i; } });
+    if (bi >= 0) setSheetCursor(bi); else if (!sheet.fly) hideSheetCursor();
+  };
+  m.on("mousemove", onMove);
+  m.on("click", onMove);
+  m.on("mouseout", () => { if (!sheet.fly) hideSheetCursor(); });
+}
+
+function setSheetBase(name) {
+  const m = sheet.map;
+  if (!m) return;
+  Object.entries(sheet.layers).forEach(([k, layer]) => { if (k !== name && m.hasLayer(layer)) m.removeLayer(layer); });
+  if (!m.hasLayer(sheet.layers[name])) sheet.layers[name].addTo(m);
+  $$("[data-sheet-base]").forEach((b) => b.classList.toggle("active", b.dataset.sheetBase === name));
+}
+
+function setSheetCursor(i) {
+  const { route, an } = sheet;
+  if (!an) return;
+  const c = $("#sheetCursor"), tip = $("#sheetTip");
+  if (!c) return;
+  const left = i / (an.n - 1) * 100;
+  const { lo, hi } = sheet.profileScale;
+  c.hidden = false;
+  c.style.left = `${left}%`;
+  c.style.setProperty("--y", `${(1 - (an.elev[i] - lo) / (hi - lo)) * 100}%`);
+  c.classList.toggle("flip", left > 70);
+  const g = Math.round(an.slope[i]);
+  tip.innerHTML = `<b>${kmText(kmAt(route, an, i))}</b> · ${formatM(an.elev[i])}<br><span style="color:${slopeColor(g)}">${g > 1 ? "↗" : g < -1 ? "↘" : "→"} ${Math.abs(g)} %</span> de pendiente`;
+  if (sheet.map) {
+    sheet.cursor.setLatLng(an.pos[i]);
+    if (!sheet.map.hasLayer(sheet.cursor)) sheet.cursor.addTo(sheet.map);
+  }
+  if (sheet.gl?.getSource("dot") && !sheet.fly) sheet.gl.getSource("dot").setData({ type: "Point", coordinates: [an.pos[i][1], an.pos[i][0]] });
+}
+function hideSheetCursor() {
+  const c = $("#sheetCursor");
+  if (c) c.hidden = true;
+  if (sheet.map && sheet.cursor) sheet.map.removeLayer(sheet.cursor);
+}
+
+function bindSheetProfile() {
+  const plot = $("#sheetPlot");
+  const at = (e) => {
+    if (e.target.closest(".sp-wp")) return;
+    const r = plot.getBoundingClientRect();
+    const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    setSheetCursor(Math.round(t * (sheet.an.n - 1)));
+  };
+  plot.addEventListener("pointermove", at);
+  plot.addEventListener("pointerdown", (e) => {
+    at(e);
+    if (e.target.closest(".sp-wp") || !sheet.map) return;
+    const r = plot.getBoundingClientRect();
+    const i = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (sheet.an.n - 1));
+    if (!sheet.map.getBounds().pad(-.1).contains(sheet.an.pos[i])) sheet.map.panTo(sheet.an.pos[i]);
+  });
+  plot.addEventListener("pointerleave", () => { if (!sheet.fly) hideSheetCursor(); });
+}
+
+function focusSheetPoint(latlng, zoom = 16, marker = null) {
+  if (!sheet.map) return;
+  if (!$("#sheet3d").hidden) toggleSheet3D(false);
+  $("#sheetMap").scrollIntoView({ behavior: "smooth", block: "center" });
+  sheet.map.flyTo(latlng, Math.max(sheet.map.getZoom(), zoom), { duration: .8 });
+  if (marker) setTimeout(() => marker.openPopup(), 850);
+}
+
+// Fotos libres (Wikimedia Commons) hechas a lo largo del recorrido.
+async function loadSheetPhotos(route) {
+  const box = $("#sheetPhotos");
+  const an = sheet.an;
+  const count = Math.min(6, Math.max(2, Math.round(route.km / 4) + 1));
+  const points = Array.from({ length: count }, (_, k) => an.pos[Math.round(k / (count - 1) * (an.n - 1))]);
+  const lists = await Promise.all(points.map(([la, lo]) => nearbyPhotos(la, lo, 1200)));
+  if (sheet.route !== route || !box.isConnected) return;
+  const seen = new Set();
+  const photos = lists.flat().filter((p) => p.lat != null && !seen.has(p.src) && seen.add(p.src))
+    .map((p) => ({ ...p, i: (() => { let bi = 0, bd = Infinity; an.pos.forEach((q, i) => { const d = distance([p.lat, p.lon], q); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; })() }))
+    .filter((p) => p.i[1] < 700).sort((a, b) => a.i[0] - b.i[0]).slice(0, 12);
+  sheet.photos = photos;
+  if (!photos.length) { box.innerHTML = '<p class="small-note">No hemos encontrado fotos libres hechas en este recorrido. ¡Sé el primero en compartir la tuya!</p>'; return; }
+  box.innerHTML = `<div class="photo-grid">${photos.map((p, k) => `<button type="button" data-sp="${k}" style="background-image:url('${p.thumb.replace(/'/g, "%27")}')" aria-label="Ver foto ${k + 1}"><span>${kmText(kmAt(route, an, p.i[0]))}</span></button>`).join("")}</div>
+    <p class="small-note">Fotos libres de Wikimedia Commons hechas cerca del recorrido. Toca una para verla en grande.</p>`;
+  photos.forEach((p, k) => L.marker([p.lat, p.lon], { icon: wpIcon("📷", "photo"), title: "Foto" }).addTo(sheet.photoLayer).on("click", () => openLightbox(k)));
+}
+
+function openLightbox(k) {
+  const p = sheet.photos[k];
+  if (!p) return;
+  sheet.lb = k;
+  const lb = $("#sheetLightbox");
+  $("#lbImg").src = p.src;
+  $("#lbImg").alt = `Foto ${k + 1} de ${sheet.photos.length}`;
+  $("#lbCaption").innerHTML = `${kmText(kmAt(sheet.route, sheet.an, p.i[0]))} · 📷 <a href="${p.page}" target="_blank" rel="noreferrer">${escapeHtml(p.author)}${p.license ? ` · ${escapeHtml(p.license)}` : ""}</a> · Wikimedia Commons`;
+  lb.hidden = false;
+  $(".lb-close", lb).focus({ preventScroll: true });
+}
+
+// ---------- 3D con relieve (MapLibre + modelo de terreno) ----------
+let maplibreLoading = null;
+function loadMapLibre() {
+  if (window.maplibregl) return Promise.resolve();
+  if (!maplibreLoading) {
+    maplibreLoading = new Promise((resolve, reject) => {
+      const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" });
+      const js = Object.assign(document.createElement("script"), { src: "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js", async: true });
+      js.onload = resolve;
+      js.onerror = () => { maplibreLoading = null; reject(new Error("maplibre")); };
+      document.head.append(css, js);
+    });
+  }
+  return maplibreLoading;
+}
+
+async function toggleSheet3D(on) {
+  const btn = $("#sheet3dButton"), wrap = $("#sheet3d"), flat = $("#sheetMap"), fly = $("#sheetFly");
+  if (!on) {
+    stopFly();
+    wrap.hidden = true; flat.style.visibility = ""; fly.hidden = true;
+    btn.classList.remove("active"); btn.textContent = "3D";
+    sheet.map?.invalidateSize();
+    return;
+  }
+  btn.textContent = "…";
+  try {
+    await loadMapLibre();
+  } catch {
+    btn.textContent = "3D";
+    showToast("No se pudo cargar la vista 3D. Revisa la conexión.");
+    return;
+  }
+  const route = sheet.route;
+  wrap.hidden = false; flat.style.visibility = "hidden"; fly.hidden = false;
+  btn.classList.add("active"); btn.textContent = "2D";
+  if (sheet.gl && sheet.gl.routeId === route.id) { sheet.gl.resize(); return; }
+  sheet.gl?.remove();
+  const line = samplesAlong(route, 800).map(([la, lo]) => [lo, la]);
+  sheet.line3d = line;
+  const an = sheet.an;
+  const stops = an.slope.filter((_, i) => i % 3 === 0 || i === an.n - 1);
+  const gradient = ["interpolate", ["linear"], ["line-progress"], ...stops.flatMap((g, k) => [k / (stops.length - 1), slopeColor(g)])];
+  let gl;
+  try {
+    gl = new maplibregl.Map({
+      container: "sheet3dMap",
+      style: {
+        version: 8,
+        sources: {
+          sat: { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 19, attribution: "Imágenes © Esri, Maxar" },
+          dem: { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 14, attribution: "Relieve: Terrain Tiles (AWS Open Data)" }
+        },
+        layers: [
+          { id: "bg", type: "background", paint: { "background-color": "#cfd8cf" } },
+          { id: "sat", type: "raster", source: "sat" }
+        ],
+        terrain: { source: "dem", exaggeration: 1.35 }
+      },
+      bounds: [[Math.min(...line.map((c) => c[0])), Math.min(...line.map((c) => c[1]))], [Math.max(...line.map((c) => c[0])), Math.max(...line.map((c) => c[1]))]],
+      fitBoundsOptions: { padding: 60 },
+      pitch: 60, maxPitch: 80, attributionControl: { compact: true }
+    });
+  } catch {
+    toggleSheet3D(false);
+    showToast("Tu dispositivo no puede mostrar mapas en 3D");
+    return;
+  }
+  gl.routeId = route.id;
+  sheet.gl = gl;
+  gl.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+  gl.on("load", () => {
+    gl.addSource("route", { type: "geojson", lineMetrics: true, data: { type: "Feature", geometry: { type: "LineString", coordinates: line } } });
+    gl.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 8 } });
+    gl.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-width": 4.5, "line-gradient": gradient } });
+    gl.addSource("ends", { type: "geojson", data: { type: "FeatureCollection", features: [line[0], line[line.length - 1]].map((c, k) => ({ type: "Feature", properties: { k }, geometry: { type: "Point", coordinates: c } })) } });
+    gl.addLayer({ id: "ends", type: "circle", source: "ends", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "k"], 0, "#2f8f4a", "#c0392b"], "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
+    gl.addSource("dot", { type: "geojson", data: { type: "Point", coordinates: line[0] } });
+    gl.addLayer({ id: "dot", type: "circle", source: "dot", paint: { "circle-radius": 7, "circle-color": "#1f3b2e", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
+    gl.easeTo({ bearing: bearing(an.pos[0], an.pos[Math.round(an.n / 3)]) - 20, pitch: 62, duration: 1500 });
+  });
+  gl.on("error", (e) => { if (String(e?.error?.message || "").includes("WebGL")) { toggleSheet3D(false); showToast("Tu dispositivo no puede mostrar mapas en 3D"); } });
+}
+
+function stopFly() {
+  if (sheet.fly) cancelAnimationFrame(sheet.fly);
+  sheet.fly = null;
+  const b = $("#sheetFly");
+  if (b) b.textContent = sheet.flyT > 0 && sheet.flyT < 1 ? "▶ Seguir el recorrido" : "▶ Recorrer la ruta en 3D";
+}
+
+function toggleFly() {
+  const gl = sheet.gl;
+  if (!gl || !sheet.line3d) return;
+  if (sheet.fly) { stopFly(); return; }
+  const line = sheet.line3d, route = sheet.route, an = sheet.an;
+  const duration = Math.min(80000, Math.max(22000, route.km * 3000));
+  const zoom = route.km > 25 ? 13.4 : route.km > 10 ? 14 : 14.6;
+  const L1 = line.length - 1;
+  const pointAt = (f) => { const x = Math.min(L1, Math.max(0, f * L1)), a = Math.floor(x), b = Math.min(L1, a + 1), t = x - a; return [line[a][0] + (line[b][0] - line[a][0]) * t, line[a][1] + (line[b][1] - line[a][1]) * t]; };
+  let startTs = null, heading = null;
+  const from = sheet.flyT >= 1 ? 0 : sheet.flyT;
+  $("#sheetFly").textContent = "⏸ Pausar";
+  const frame = (ts) => {
+    if (startTs == null) startTs = ts - from * duration;
+    const f = Math.min(1, (ts - startTs) / duration);
+    sheet.flyT = f;
+    const p = pointAt(f), ahead = pointAt(Math.min(1, f + .03));
+    const target = bearing([p[1], p[0]], [ahead[1], ahead[0]]);
+    if (heading == null) heading = target;
+    const diff = ((target - heading + 540) % 360) - 180;
+    heading = (heading + diff * .04 + 360) % 360;
+    gl.jumpTo({ center: p, bearing: heading, pitch: 64, zoom });
+    gl.getSource("dot")?.setData({ type: "Point", coordinates: p });
+    setSheetCursor(Math.round(f * (an.n - 1)));
+    if (f < 1) sheet.fly = requestAnimationFrame(frame);
+    else { sheet.fly = null; $("#sheetFly").textContent = "↺ Ver otra vez"; }
+  };
+  sheet.fly = requestAnimationFrame(frame);
+}
+
+function onSheetClick(e) {
+  const t = e.target;
+  if (t.closest("[data-sheet-close]")) { closeRouteSheet(); return; }
+  if (t.closest("[data-lb-close]") || t.id === "sheetLightbox") { $("#sheetLightbox").hidden = true; return; }
+  const step = t.closest("[data-lb-step]");
+  if (step) { openLightbox((sheet.lb + Number(step.dataset.lbStep) + sheet.photos.length) % sheet.photos.length); return; }
+  const route = sheet.route;
+  const base = t.closest("[data-sheet-base]");
+  if (base) { if (!$("#sheet3d").hidden) toggleSheet3D(false); setSheetBase(base.dataset.sheetBase); return; }
+  if (t.closest("[data-sheet-3d]")) { toggleSheet3D($("#sheet3d").hidden); return; }
+  if (t.closest("[data-sheet-fly]")) { toggleFly(); return; }
+  const wp = t.closest("[data-sw]");
+  if (wp) {
+    const v = wp.dataset.sw;
+    if (v === "start") focusSheetPoint(sheet.an.pos[0], 15);
+    else if (v === "end") focusSheetPoint(sheet.an.pos[sheet.an.n - 1], 15);
+    else { const w = sheet.wps[Number(v)]; setSheetCursor(w.i); focusSheetPoint([w.lat, w.lon], 16, sheet.wpMarkers[Number(v)]); }
+    return;
+  }
+  const photo = t.closest("[data-sp]");
+  if (photo) { openLightbox(Number(photo.dataset.sp)); return; }
+  if (t.closest("[data-sheet-fav]")) {
+    const on = rewards.toggleFavorite(route.id);
+    const b = t.closest("[data-sheet-fav]");
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.firstChild.textContent = on ? "♥" : "♡";
+    showToast(on ? "Guardada en tus favoritas" : "Quitada de favoritas");
+    return;
+  }
+  if (t.closest("[data-sheet-share]")) { openShare(route); return; }
+  if (t.closest("[data-sheet-gpx]")) { downloadGpx(route); return; }
+  const start = t.closest("[data-sheet-start], [data-sheet-demo]");
+  if (start) {
+    const demo = start.hasAttribute("data-sheet-demo");
+    closeRouteSheet();
+    goTo("explorar");
+    openRoute(route.id, { scroll: false });
+    setTimeout(() => startTracking(route, demo), 300);
+    return;
+  }
+  if (t.closest("[data-passport], [data-plan]")) closeRouteSheet();
+}
+
+const APP_VERSION = "0.9";
 const APP_DATE = "18 dic 2026";
 const CHANGELOG = [
+  ["0.9", "Ficha completa de cada ruta: mapa satélite, perfil interactivo, pendientes, puntos del recorrido, fotos y vista 3D."],
   ["0.8", "Número de versión visible y lista de novedades."],
   ["0.7", "Tarjetas que se abren en grande con fotos reales de la zona."],
   ["0.6", "Planes de un día con pasaporte propio y comercio local."],

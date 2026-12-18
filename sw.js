@@ -1,6 +1,6 @@
 // Service worker: la app y los datos funcionan sin cobertura en el sendero.
 // Las teselas del mapa que ya has visto se guardan (máx. ~1500) para poder consultarlas offline.
-const VERSION = "pasos-v8";
+const VERSION = "pasos-v9";
 const SHELL = [
   "./", "./index.html", "./css/styles.css", "./data/pasos-data.js",
   "./js/app.js", "./js/utils.js", "./js/rewards.js", "./js/share.js", "./js/tracking.js",
