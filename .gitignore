@@ -1,0 +1,6 @@
+# Caché de descargas del script de datos (se regenera con node tools/build-data.mjs)
+tools/.cache/
+# Archivos del sistema
+Thumbs.db
+desktop.ini
+.DS_Store

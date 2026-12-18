@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3b2e"/><stop offset="1" stop-color="#4b6b4f"/></linearGradient></defs>
+  <rect width="1200" height="630" fill="#26473a"/>
+  <g fill="none" stroke="#e6f0d2" stroke-opacity=".08" stroke-width="3">
+    <ellipse cx="880" cy="300" rx="160" ry="110"/><ellipse cx="880" cy="300" rx="240" ry="170"/><ellipse cx="880" cy="300" rx="320" ry="230"/><ellipse cx="880" cy="300" rx="400" ry="290"/>
+  </g>
+  <path d="M0 630 L300 380 L420 470 L600 300 L780 430 L900 340 L1200 600 L1200 630 Z" fill="#183025" opacity=".7"/>
+  <text x="80" y="140" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="64" fill="#f4e7b4">pasos.</text>
+  <text x="80" y="290" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="66" fill="#ffffff">Camina La Palma.</text>
+  <text x="80" y="370" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="66" fill="#ffffff">Gana en lo local.</text>
+  <text x="80" y="450" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#e4edcf">Senderos, bici y volcanes · recompensas en comercios de la isla</text>
+</svg>

@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#234534">
+    <title>Pasos — Rutas y recompensas en La Palma</title>
+    <meta name="description" content="Encuentra rutas a pie y en bici por La Palma, colecciona sellos en miradores y volcanes y gana descuentos en comercios locales. Ideal para ir en familia.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Pasos La Palma">
+    <meta property="og:title" content="Pasos — Camina La Palma, gana recompensas locales">
+    <meta property="og:description" content="Senderos, bici y volcanes de La Palma en un mapa. Completa rutas, sella tu pasaporte en cada mirador y canjea descuentos en bares, restaurantes y tiendas de la isla.">
+    <meta property="og:image" content="icons/og-image.png">
+    <meta property="og:locale" content="es_ES">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Pasos — Camina La Palma, gana recompensas locales">
+    <meta name="twitter:description" content="Senderos, bici y volcanes de La Palma en un mapa. Completa rutas y gana descuentos locales.">
+    <meta name="twitter:image" content="icons/og-image.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <link rel="stylesheet" href="css/styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#explorar">Saltar al mapa</a>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Pasos, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5c-4.2 0-7.5 3.3-7.5 7.4 0 5.2 7.5 17.6 7.5 17.6s7.5-12.4 7.5-17.6c0-4.1-3.3-7.4-7.5-7.4Z" fill="currentColor"/><circle cx="16" cy="11" r="2.6" fill="#F6F5EF"/></svg>
+        </span>
+        <span>pasos<span class="brand-period">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a class="nav-link" href="#explorar">Explorar</a>
+        <a class="nav-link" href="#pasaporte">Pasaporte</a>
+        <a class="nav-link" href="#lugares">Lugares</a>
+        <a class="nav-link" href="#recompensas">Premios</a>
+        <a class="nav-link" href="#comercios">Comercios</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="icon-button" id="topSearchButton" type="button" aria-label="Buscar" title="Buscar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+        </button>
+        <button class="points-chip" id="pointsChip" type="button" aria-label="Tus puntos"><span aria-hidden="true">✦</span> <strong id="pointsValue">0</strong> pts</button>
+        <button class="install-button" id="installButton" type="button" hidden>Instalar app</button>
+        <button class="profile-button" id="profileButton" type="button" aria-label="Tu perfil">👤</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="heroTitle">
+        <svg class="hero-art" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <circle cx="980" cy="92" r="46" fill="#f6d77a"/>
+          <path d="M0 250 C140 190 230 150 330 170 C420 188 470 120 560 104 C640 90 700 150 780 160 C880 172 960 120 1060 140 C1120 152 1170 180 1200 190 V360 H0Z" fill="#7fa07a" opacity=".55"/>
+          <path d="M0 290 C120 250 220 232 320 250 C440 272 520 210 640 196 C760 182 820 240 930 236 C1030 232 1110 200 1200 214 V360 H0Z" fill="#4f7b5e"/>
+          <path d="M520 214 L560 168 L582 186 L606 150 L640 196 Z" fill="#3b2f2a" opacity=".55"/>
+          <path d="M0 330 C200 300 380 300 560 318 C760 338 980 300 1200 312 V360 H0Z" fill="#2f5946"/>
+          <g fill="#1f3b2e"><path d="M110 300 l14 -40 l14 40z"/><path d="M136 304 l11 -30 l11 30z"/><path d="M1040 296 l15 -44 l15 44z"/><path d="M1068 300 l11 -32 l11 32z"/></g>
+        </svg>
+        <div class="hero-inner">
+          <div class="weather-pill" id="weatherPill" aria-live="polite"><span aria-hidden="true">⛅</span><strong>--°</strong><span>La Palma</span></div>
+          <h1 id="heroTitle">¿A dónde vamos hoy?</h1>
+          <p class="hero-copy">Rutas a pie y en bici por La Palma. Sella tu pasaporte en cada mirador y gana premios en comercios de la isla.</p>
+          <div class="global-search" id="globalSearchBox">
+            <label class="search-box big">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+              <input id="globalSearch" type="search" autocomplete="off" placeholder="Busca una ruta, un mirador, un pueblo…"
+                role="combobox" aria-expanded="false" aria-controls="searchResults" aria-autocomplete="list" aria-label="Buscar en Pasos">
+            </label>
+            <div class="search-results" id="searchResults" role="listbox" hidden></div>
+          </div>
+          <div class="quick-tiles" id="quickTiles" role="group" aria-label="Ideas para empezar"></div>
+        </div>
+      </section>
+
+      <section class="explorer" id="explorar" aria-label="Mapa y rutas">
+        <div class="map-panel">
+          <div class="map-canvas" id="mapCanvas">
+            <div id="map" class="leaflet-map" role="application" aria-label="Mapa interactivo de La Palma"></div>
+            <button class="layers-button" id="layersButton" type="button" aria-expanded="false" aria-controls="layersPanel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg> Capas
+            </button>
+            <div class="layers-panel" id="layersPanel" hidden>
+              <p class="layers-title">Qué ver en el mapa</p>
+              <div class="map-overlays" role="group" aria-label="Capas del mapa">
+                <button class="overlay-chip active" data-overlay="caminar" type="button"><i class="dot dot-walk"></i>Senderos</button>
+                <button class="overlay-chip active" data-overlay="carretera" type="button"><i class="dot dot-road"></i>Bici carretera</button>
+                <button class="overlay-chip active" data-overlay="btt" type="button"><i class="dot dot-btt"></i>BTT</button>
+                <button class="overlay-chip active" data-overlay="lugares" type="button"><i class="dot dot-place"></i>Lugares y sellos</button>
+                <button class="overlay-chip" data-overlay="comercios" type="button"><i class="dot dot-shop"></i>Comercios</button>
+                <button class="overlay-chip" data-overlay="waymarked" type="button" title="Todos los caminos señalizados (Waymarked Trails)"><i class="dot dot-all"></i>Todos los caminos</button>
+              </div>
+              <p class="layers-title">Tipo de mapa</p>
+              <div class="map-basemaps" role="group" aria-label="Tipo de mapa">
+                <button class="basemap-button active" data-basemap="relieve" type="button">Relieve</button>
+                <button class="basemap-button" data-basemap="satelite" type="button">Satélite</button>
+                <button class="basemap-button" data-basemap="callejero" type="button">Calles</button>
+              </div>
+              <div class="map-legend" aria-label="Leyenda">
+                <span title="Gran Recorrido: más de una jornada"><i class="legend-line gr"></i>GR · varios días</span>
+                <span title="Pequeño Recorrido: se hace en un día"><i class="legend-line pr"></i>PR · un día</span>
+                <span title="Sendero Local: menos de 10 km"><i class="legend-line sl"></i>SL · corto</span>
+                <span><i class="legend-line road"></i>Bici carretera</span>
+                <span><i class="legend-line btt"></i>BTT</span>
+                <span><i class="legend-stamp"></i>Punto de sello</span>
+              </div>
+            </div>
+            <div class="map-tools">
+              <button class="map-tool" id="locateButton" type="button" aria-label="Mi ubicación" title="Mi ubicación">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              </button>
+              <button class="map-tool" id="resetViewButton" type="button" aria-label="Ver toda la isla" title="Ver toda la isla">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              </button>
+            </div>
+            <div class="tracking-bar" id="trackingBar" hidden>
+              <div class="tracking-info">
+                <strong id="trackingTitle">Ruta en curso</strong>
+                <span id="trackingStats">0 % · 0,0 km · 0:00</span>
+              </div>
+              <div class="tracking-progress"><i id="trackingProgress"></i></div>
+              <button class="tracking-stop" id="trackingStop" type="button">Detener</button>
+            </div>
+          </div>
+          <div class="map-footer">
+            <span>Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · Senderos: <a href="https://www.senderosdelapalma.es/senderos/lista-de-senderos/" target="_blank" rel="noreferrer">Red Insular</a> · BTT y miradores: <a href="https://www.opendatalapalma.es/" target="_blank" rel="noreferrer">Cabildo de La Palma</a></span>
+            <span class="map-source-links"><a href="https://www.senderosdelapalma.es/senderos/estado-de-los-senderos/" target="_blank" rel="noreferrer">⚠ Estado de senderos</a><a href="https://www.senderosdelapalma.es/wp-content/uploads/2026/06/MapaSenderos-2026.pdf" target="_blank" rel="noreferrer">Mapa oficial 2026 (PDF)</a></span>
+          </div>
+        </div>
+
+        <aside class="route-panel" id="routePanel" aria-label="Rutas">
+          <div class="panel-view" id="listView">
+            <div class="activity-tabs" role="tablist" aria-label="Tipo de actividad">
+              <button class="activity-tab active" role="tab" aria-selected="true" data-activity="caminar" type="button">🥾 A pie <b></b></button>
+              <button class="activity-tab" role="tab" aria-selected="false" data-activity="carretera" type="button">🚴 Carretera <b></b></button>
+              <button class="activity-tab" role="tab" aria-selected="false" data-activity="btt" type="button">🚵 BTT <b></b></button>
+            </div>
+            <div class="list-toolbar">
+              <label class="search-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+                <input id="routeSearch" type="search" placeholder="Filtra por nombre o pueblo" aria-label="Filtrar rutas">
+              </label>
+              <button class="filters-button" id="filtersToggle" type="button" aria-expanded="false" aria-controls="advancedFilters">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg> Filtros <b id="filterCount" hidden></b>
+              </button>
+            </div>
+            <div class="active-filters" id="activeFilters"></div>
+            <div class="advanced-filters" id="advancedFilters" hidden>
+              <p class="filters-label">Dificultad</p>
+              <div class="route-filters" role="group" aria-label="Dificultad">
+                <button class="filter-chip active" data-filter="Todas" type="button">Todas</button>
+                <button class="filter-chip" data-filter="Baja" type="button">😊 Baja</button>
+                <button class="filter-chip" data-filter="Media" type="button">🙂 Media</button>
+                <button class="filter-chip" data-filter="Alta" type="button">😤 Alta</button>
+                <button class="filter-chip" data-filter="Extrema" type="button">🥵 Extrema</button>
+              </div>
+              <div class="filter-row selects">
+                <select id="municipalityFilter" aria-label="Municipio"><option value="">Toda la isla</option></select>
+                <select id="lengthFilter" aria-label="Distancia">
+                  <option value="">Cualquier distancia</option>
+                  <option value="0-5">Paseo · hasta 5 km</option>
+                  <option value="5-10">5 – 10 km</option>
+                  <option value="10-20">10 – 20 km</option>
+                  <option value="20-999">Más de 20 km</option>
+                </select>
+                <select id="sortSelect" aria-label="Ordenar">
+                  <option value="featured">Recomendadas</option>
+                  <option value="near">Más cerca de mí</option>
+                  <option value="short">Más cortas</option>
+                  <option value="long">Más largas</option>
+                  <option value="climb">Más desnivel</option>
+                  <option value="points">Más puntos</option>
+                </select>
+              </div>
+              <div class="filter-toggles">
+                <button class="filter-chip top-chip" id="topOnly" type="button" aria-pressed="false" title="Las caminatas top del mapa oficial 2026">⭐ Imprescindibles</button>
+                <button class="filter-chip" id="familyOnly" type="button" aria-pressed="false">👨‍👩‍👧 En familia</button>
+                <button class="link-button" id="clearFilters" type="button">Quitar filtros</button>
+              </div>
+            </div>
+            <p class="result-count" id="resultCount"></p>
+            <div class="route-list" id="routeList" aria-live="polite"></div>
+          </div>
+          <div class="panel-view" id="detailView" hidden></div>
+        </aside>
+      </section>
+
+      <section class="passport-section" id="pasaporte" aria-labelledby="passportTitle">
+        <div class="passport-head">
+          <div>
+            <p class="eyebrow">PASAPORTE DE LA PALMA</p>
+            <h2 id="passportTitle">Colecciona sellos en cada rincón.</h2>
+            <p class="section-note">Busca el cartel <strong>Pasos</strong> en miradores, volcanes, cumbres y comercios socios. Escanea su código QR o, si no hay cartel, usa tu ubicación: si estás cerca, te damos un código de referencia y sumas puntos.</p>
+          </div>
+          <div class="passport-progress" id="passportProgress"></div>
+        </div>
+        <div class="passport-actions">
+          <button class="action-card" id="scanButton" type="button">
+            <span class="action-icon" aria-hidden="true">📷</span>
+            <strong>Escanear QR</strong>
+            <small>Apunta con la cámara al cartel del lugar</small>
+          </button>
+          <button class="action-card" id="nearButton" type="button">
+            <span class="action-icon" aria-hidden="true">📍</span>
+            <strong>Estoy aquí</strong>
+            <small>Sella con tu ubicación si estás cerca</small>
+          </button>
+          <form class="action-card code-card" id="codeForm">
+            <span class="action-icon" aria-hidden="true">⌨️</span>
+            <label for="stampCode"><strong>Tengo un código</strong></label>
+            <span class="code-row"><input id="stampCode" autocomplete="off" placeholder="MIR-4K2QZ" maxlength="40" aria-describedby="codeHelp"><button class="primary-button" type="submit">Sellar</button></span>
+            <small id="codeHelp">Está impreso bajo el QR del cartel</small>
+          </form>
+          <label class="action-card toggle-card">
+            <span class="action-icon" aria-hidden="true">🔔</span>
+            <strong>Avísame al llegar</strong>
+            <small>Mientras Pasos esté abierto, te avisamos al pasar por un punto de sello</small>
+            <span class="switch"><input type="checkbox" id="explorerMode"><i></i></span>
+          </label>
+        </div>
+        <div class="chip-scroller" id="stampCategories" role="group" aria-label="Tipo de sello"></div>
+        <div class="stamps-grid" id="stampsGrid"></div>
+        <button class="more-button" id="moreStamps" type="button">Ver más sellos</button>
+        <p class="small-note passport-foot">¿Gestionas un mirador, un centro de visitantes o un comercio? <button class="link-button" id="qrKitButton" type="button">Crea el cartel QR de tu punto de sello</button></p>
+      </section>
+
+      <section class="places-section" id="lugares" aria-labelledby="placesTitle">
+        <div class="section-head">
+          <div><p class="eyebrow">MIRADORES, VOLCANES Y RINCONES</p><h2 id="placesTitle">Lo que no te puedes perder.</h2><p class="section-note">Datos del Cabildo de La Palma, la Red de Senderos y OpenStreetMap. Comprueba accesos antes de ir.</p></div>
+          <label class="search-box compact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+            <input id="placeSearch" type="search" placeholder="Busca un lugar…" aria-label="Buscar lugares">
+          </label>
+        </div>
+        <div class="chip-scroller" id="placeCategories" role="group" aria-label="Categorías de lugares"></div>
+        <div class="places-grid" id="placesGrid"></div>
+        <button class="more-button" id="morePlaces" type="button">Ver más lugares</button>
+      </section>
+
+      <section class="rewards-section" id="recompensas" aria-labelledby="rewardsTitle">
+        <div class="section-head"><div><p class="eyebrow">PASOS QUE SUMAN</p><h2 id="rewardsTitle">Tus premios.</h2><p class="section-note">Prototipo: los puntos se guardan en este dispositivo y los comercios socios son ejemplos para validar la idea.</p></div></div>
+        <div class="rewards-grid">
+          <article class="level-card" id="levelCard"></article>
+          <article class="wallet-card" id="walletCard"></article>
+        </div>
+        <h3 class="subhead">Canjea tus puntos</h3>
+        <div class="offers-grid" id="offersGrid"></div>
+        <details class="fold">
+          <summary>Insignias <span id="badgeSummary"></span></summary>
+          <div class="badges-grid" id="badgesGrid"></div>
+        </details>
+        <article class="invite-card">
+          <div><p class="eyebrow">CRECE CON TU GENTE</p><h3>Invita a tus amigos: +50 pts para ti y para ellos.</h3><p>Comparte tu enlace personal. Cuando alguien entra con tu código, ambos sumáis puntos.</p></div>
+          <div class="invite-actions">
+            <code id="referralCode">------</code>
+            <button class="primary-button" id="inviteButton" type="button">Invitar amigos</button>
+          </div>
+        </article>
+      </section>
+
+      <section class="how-section" aria-labelledby="howTitle">
+        <div class="section-head"><div><p class="eyebrow">ASÍ FUNCIONA</p><h2 id="howTitle">Del sendero a la mesa.</h2></div></div>
+        <ol class="how-steps">
+          <li><span>1</span><strong>Elige una ruta</strong><p>Busca por nombre o elige una idea: en familia, volcanes, bosques, bici…</p></li>
+          <li><span>2</span><strong>Camina y sella</strong><p>Pulsa «Empezar». El GPS comprueba la ruta y en cada mirador o volcán sellas tu pasaporte.</p></li>
+          <li><span>3</span><strong>Comparte</strong><p>Crea tu tarjeta para Instagram, Facebook o X con tu foto. Compartir también da puntos.</p></li>
+          <li><span>4</span><strong>Canjea en local</strong><p>Usa tus puntos en bares, restaurantes, bodegas y tiendas de la isla.</p></li>
+        </ol>
+        <details class="safety-card">
+          <summary>
+            <span><p class="eyebrow">POR TU SEGURIDAD · RED DE SENDEROS DE LA PALMA</p><strong>Antes de salir, mira el tiempo y el estado del sendero.</strong></span>
+            <a class="emergency" href="tel:112">Emergencias 112</a>
+          </summary>
+          <div class="safety-body">
+            <p>En caso de alerta, <strong>la red de senderos queda automáticamente cerrada</strong>. No abandones el sendero, camina siempre en compañía e informa de tu ruta antes de partir. Lleva agua, crema solar, gafas, gorro, comida y móvil. No recolectes plantas, rocas ni restos arqueológicos, no hagas fuego y no dejes basura. Con niños, elige rutas marcadas «En familia» y evita bordes de barranco.</p>
+            <div class="safety-signs">
+              <span><i class="sign gr">GR</i>Gran Recorrido · más de una jornada</span>
+              <span><i class="sign pr">PR</i>Pequeño Recorrido · se hace en un día</span>
+              <span><i class="sign sl">SL</i>Sendero Local · menos de 10 km</span>
+              <span><i class="sign ok"></i>Dirección correcta</span>
+              <span><i class="sign no">✕</i>Dirección incorrecta</span>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="local-section" id="comercios" aria-labelledby="localTitle">
+        <div class="section-head">
+          <div><p class="eyebrow">EL CAMINO TAMBIÉN SE SABOREA</p><h2 id="localTitle">Comercio local de La Palma.</h2><p class="section-note" id="businessNote">Bares, restaurantes, bodegas y tiendas de la isla según OpenStreetMap y la Red de Senderos. Ninguno es socio todavía.</p></div>
+          <label class="search-box compact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+            <input id="businessSearch" type="search" placeholder="Busca un bar, bodega…" aria-label="Buscar comercios">
+          </label>
+        </div>
+        <div class="filter-row business-filters">
+          <div class="chip-scroller" id="businessKinds" role="group" aria-label="Tipo de comercio"></div>
+          <select id="businessMunicipality" aria-label="Municipio del comercio"><option value="">Todos los municipios</option></select>
+          <label class="toggle"><input type="checkbox" id="onTrailOnly"> En sendero</label>
+        </div>
+        <div class="business-grid" id="businessGrid"></div>
+        <button class="more-button" id="moreBusinesses" type="button">Ver más comercios</button>
+        <article class="partner-cta">
+          <div>
+            <p class="eyebrow">¿TIENES UN NEGOCIO EN LA PALMA?</p>
+            <h3>Recibe a senderistas y ciclistas con hambre.</h3>
+            <ul>
+              <li>Apareces en el mapa junto a las rutas cercanas.</li>
+              <li>Pones tu cartel QR: cada visita sella el pasaporte y te trae clientes.</li>
+              <li>Tú decides la oferta y cuántos puntos cuesta.</li>
+            </ul>
+          </div>
+          <form id="partnerForm" class="partner-form">
+            <input name="business" required placeholder="Nombre del negocio" aria-label="Nombre del negocio">
+            <select name="municipality" required aria-label="Municipio"><option value="">Municipio</option></select>
+            <input name="contact" required type="email" placeholder="Email de contacto" aria-label="Email de contacto">
+            <input name="offer" placeholder="Idea de oferta (opcional)" aria-label="Idea de oferta">
+            <button class="primary-button" type="submit">Quiero ser socio</button>
+            <small>Prototipo: la solicitud se guarda en este dispositivo.</small>
+          </form>
+        </article>
+      </section>
+
+      <section class="stats-band" id="statsBand" aria-label="La Palma en cifras"></section>
+
+      <footer class="footer">
+        <a class="brand footer-brand" href="#"><span>pasos<span class="brand-period">.</span></span></a>
+        <p>Camina despacio, respeta los espacios naturales y deja la isla mejor de lo que la encontraste. En emergencias, llama al <strong>112</strong>.</p>
+        <p class="footer-sources" id="footerSources"></p>
+      </footer>
+    </main>
+
+    <nav class="tabbar" aria-label="Accesos rápidos">
+      <a href="#explorar" data-tab="explorar"><span aria-hidden="true">🗺️</span>Explorar</a>
+      <a href="#pasaporte" data-tab="pasaporte"><span aria-hidden="true">🏅</span>Pasaporte</a>
+      <button type="button" class="tabbar-scan" id="tabScan" aria-label="Escanear QR"><span aria-hidden="true">📷</span></button>
+      <a href="#recompensas" data-tab="recompensas"><span aria-hidden="true">🎁</span>Premios</a>
+      <button type="button" id="tabProfile"><span aria-hidden="true">👤</span>Perfil</button>
+    </nav>
+
+    <div class="nearby-banner" id="nearbyBanner" role="status" aria-live="polite" hidden></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="modal" id="shareModal" hidden>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar" data-close></button>
+      <section class="modal-dialog share-dialog" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+        <header class="modal-header">
+          <div><p class="eyebrow">TU AVENTURA MERECE SER CONTADA</p><h2 id="shareTitle">Comparte tu ruta.</h2></div>
+          <button class="modal-close" type="button" aria-label="Cerrar" data-close>×</button>
+        </header>
+        <div class="share-layout">
+          <div class="share-preview"><canvas id="shareCanvas" width="1080" height="1350" aria-label="Vista previa de la imagen para compartir"></canvas></div>
+          <div class="share-controls">
+            <p class="share-route-name" id="shareRouteName"></p>
+            <div class="segmented" role="group" aria-label="Formato">
+              <button type="button" data-format="story">Historia</button>
+              <button type="button" data-format="post" class="active">Post</button>
+              <button type="button" data-format="square">Cuadrado</button>
+            </div>
+            <label class="photo-picker"><span id="photoLabel">📷 Añade tu foto de la ruta</span><input id="routePhoto" type="file" accept="image/*"></label>
+            <div class="share-options">
+              <label class="toggle"><input type="checkbox" id="shareStats" checked> Mostrar datos</label>
+              <label class="toggle"><input type="checkbox" id="shareMapStyle"> Solo mapa</label>
+            </div>
+            <label class="caption-box">Texto para tu publicación
+              <textarea id="shareCaption" rows="5"></textarea>
+            </label>
+            <button class="primary-button" id="nativeShareButton" type="button">Compartir imagen…</button>
+            <div class="social-grid">
+              <button type="button" data-network="instagram">Instagram</button>
+              <button type="button" data-network="whatsapp">WhatsApp</button>
+              <button type="button" data-network="facebook">Facebook</button>
+              <button type="button" data-network="x">X</button>
+              <button type="button" data-network="threads">Threads</button>
+              <button type="button" data-network="telegram">Telegram</button>
+            </div>
+            <div class="share-secondary">
+              <button type="button" id="copyCaption">Copiar texto</button>
+              <button type="button" id="copyLink">Copiar enlace</button>
+              <button type="button" id="downloadCard">Descargar imagen</button>
+            </div>
+            <p class="small-note" id="shareRewardNote"></p>
+            <p class="small-note">Tu foto se procesa en tu dispositivo; no se sube a ningún servidor. Instagram y TikTok no permiten publicar desde la web: en el móvil elige la app en «Compartir imagen» o descarga la imagen y pega el texto copiado.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="modal" id="scanModal" hidden>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar" data-close></button>
+      <section class="modal-dialog scan-dialog" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+        <header class="modal-header">
+          <div><p class="eyebrow">PASAPORTE</p><h2 id="scanTitle">Escanea el cartel.</h2></div>
+          <button class="modal-close" type="button" aria-label="Cerrar" data-close>×</button>
+        </header>
+        <div class="scan-view">
+          <video id="scanVideo" muted playsinline></video>
+          <span class="scan-frame" aria-hidden="true"></span>
+          <p class="scan-status" id="scanStatus">Activando la cámara…</p>
+        </div>
+        <div class="scan-fallback">
+          <label class="secondary-button file-button">🖼️ Leer QR de una foto<input id="scanFile" type="file" accept="image/*" capture="environment"></label>
+          <button class="secondary-button" type="button" id="scanTypeCode">⌨️ Escribir el código</button>
+        </div>
+        <p class="small-note">También puedes escanear el cartel con la cámara normal del móvil: abrirá Pasos y sellará automáticamente.</p>
+      </section>
+    </div>
+
+    <div class="modal" id="qrKitModal" hidden>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar" data-close></button>
+      <section class="modal-dialog share-dialog" role="dialog" aria-modal="true" aria-labelledby="qrKitTitle">
+        <header class="modal-header">
+          <div><p class="eyebrow">KIT PARA PUNTOS DE SELLO</p><h2 id="qrKitTitle">Tu cartel QR.</h2></div>
+          <button class="modal-close" type="button" aria-label="Cerrar" data-close>×</button>
+        </header>
+        <div class="share-layout">
+          <div class="share-preview"><canvas id="posterCanvas" width="1080" height="1350" aria-label="Vista previa del cartel"></canvas></div>
+          <div class="share-controls">
+            <label class="caption-box" for="posterSearch">Busca el lugar o comercio</label>
+            <input id="posterSearch" class="text-input" list="posterOptions" placeholder="Mirador de La Cumbrecita…" autocomplete="off">
+            <datalist id="posterOptions"></datalist>
+            <p class="share-route-name" id="posterName"></p>
+            <p class="small-note" id="posterCode"></p>
+            <button class="primary-button" id="posterDownload" type="button">Descargar cartel (PNG)</button>
+            <button class="secondary-button" id="posterCopy" type="button">Copiar enlace del QR</button>
+            <p class="small-note">Imprímelo en A4 o A5 y colócalo en un sitio visible. Prototipo: en la versión final cada cartel tendrá un código que caduca y se renueva desde el panel del comercio, para evitar fotos compartidas.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="modal" id="genericModal" hidden>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar" data-close></button>
+      <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="genericTitle">
+        <header class="modal-header">
+          <div><p class="eyebrow" id="genericEyebrow"></p><h2 id="genericTitle"></h2></div>
+          <button class="modal-close" type="button" aria-label="Cerrar" data-close>×</button>
+        </header>
+        <div id="genericBody"></div>
+      </section>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="data/pasos-data.js"></script>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
