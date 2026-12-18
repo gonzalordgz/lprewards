@@ -932,3 +932,13 @@ body.card-modal-open { overflow: hidden; }
 }
 .cm-photo { filter: brightness(.55) saturate(1.05) blur(2px); }
 @media (max-width: 640px) { .cm-photo { filter: brightness(.55) saturate(1.05) blur(4px); } }
+
+/* v8 · número de versión */
+.version-badge { flex: none; margin-left: -16px; padding: 3px 8px; border: 1px solid #d7dfcd; border-radius: 99px; background: #f1f5e8; color: var(--green); font-size: 11px; font-weight: 800; line-height: 1.2; cursor: pointer; }
+.version-badge:hover { background: #e6eed6; }
+.footer-version { font-size: 12px; opacity: .75; }
+.changelog { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.changelog li { padding: 8px 12px; border-radius: 12px; background: #f4f5ee; font-size: 14px; }
+.changelog li.current { background: #eaf2dc; border: 1px solid #c9dbad; }
+.changelog b { margin-right: 6px; color: var(--green); }
+@media (max-width: 640px) { .version-badge { margin-left: -12px; } }

@@ -2621,7 +2621,30 @@ function bindEvents() {
 }
 
 // ---------- arranque ----------
+// ---------- versión (súbela en cada publicación, junto a VERSION de sw.js) ----------
+const APP_VERSION = "0.8";
+const APP_DATE = "18 dic 2026";
+const CHANGELOG = [
+  ["0.8", "Número de versión visible y lista de novedades."],
+  ["0.7", "Tarjetas que se abren en grande con fotos reales de la zona."],
+  ["0.6", "Planes de un día con pasaporte propio y comercio local."],
+  ["0.5", "Pasaportes por niveles y tarjetas que se dan la vuelta."],
+  ["0.4", "Buscador, sellos por QR o GPS y publicación en GitHub Pages."]
+];
+function renderVersion() {
+  $("#versionBadge").textContent = `v${APP_VERSION}`;
+  $("#footerVersion").textContent = `Versión ${APP_VERSION} · ${APP_DATE} · prototipo en desarrollo`;
+  $("#versionBadge").addEventListener("click", () => showGeneric({
+    eyebrow: `VERSIÓN ${APP_VERSION} · ${APP_DATE.toUpperCase()}`,
+    title: "Novedades",
+    html: `<ul class="changelog">${CHANGELOG.map(([v, text]) => `<li${v === APP_VERSION ? ' class="current"' : ""}><b>v${v}</b> ${escapeHtml(text)}</li>`).join("")}</ul>
+      <p style="color:var(--muted);font-size:13px">Si no ves la última versión, recarga la página una o dos veces.</p>`
+  }));
+  console.info(`Pasos v${APP_VERSION} (${APP_DATE})`);
+}
+
 function init() {
+  renderVersion();
   if (!ROUTES.length) {
     showToast("No se encontraron los datos. Ejecuta: node tools/build-data.mjs", 8000);
   }
