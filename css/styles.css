@@ -1012,7 +1012,7 @@ body.sheet-open { overflow: hidden; }
 .slope-legend i { font-style: normal; display: inline-flex; align-items: center; gap: 5px; }
 .slope-legend i::before { content: ""; width: 18px; height: 5px; border-radius: 3px; background: var(--c); }
 .share-bar { display: flex; gap: 3px; height: 26px; border-radius: 99px; overflow: hidden; font-size: 11px; font-weight: 700; margin-bottom: 26px; }
-.share-bar span { min-width: 54px; display: grid; place-items: center; min-width: 0; overflow: hidden; white-space: nowrap; color: #fff; }
+.share-bar span { min-width: 56px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; overflow: hidden; white-space: nowrap; color: #fff; }
 .share-bar .up { background: #e0712c; }
 .share-bar .flat { background: #8fae7a; }
 .share-bar .down { background: #4f87b8; }
@@ -1085,3 +1085,39 @@ body.sheet-open { overflow: hidden; }
 
 .share-bar em { font-style: normal; }
 @media (max-width: 640px) { .share-bar em { display: none; } }
+
+/* =========================================================
+   v10 · Revisión general
+   ========================================================= */
+/* Mapa principal: a vista de isla, los lugares son puntos pequeños (sin saturar) */
+.leaflet-container.zoom-far .poi-pin { margin: 4px; }
+.leaflet-container.zoom-far .partner-pin { margin: 4px; }
+.leaflet-container.zoom-dots .poi-pin, .leaflet-container.zoom-dots .poi-pin.stamp, .leaflet-container.zoom-dots .partner-pin { width: 10px; height: 10px; margin: 8px; font-size: 0; border: 2px solid #fff; background: #3f6f52; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+.leaflet-container.zoom-dots .poi-pin.stamp, .leaflet-container.zoom-dots .partner-pin { background: #d9a21b; }
+.leaflet-container.zoom-dots .poi-pin.stamp.got { background: #2e8b4a; }
+.leaflet-container.zoom-dots .poi-pin.stamp.got::after { display: none; }
+
+/* Ficha: lejos, solo inicio, final, km y flechas */
+.sheet-far .sheet-pin:not(.start):not(.end) { display: none; }
+
+/* Filas de chips: pista visual de que se pueden deslizar */
+.chip-scroller { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); padding-right: 30px; }
+
+/* Comercios: los tipos en su propia fila y los filtros debajo */
+.business-filters { flex-wrap: wrap; row-gap: 10px; }
+.business-filters .chip-scroller { flex-basis: 100%; }
+
+@media (max-width: 640px) {
+  /* Portada móvil: todas las ideas a la vista, en cuadrícula */
+  .quick-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow: visible; margin: 18px 0 0; padding: 0; width: 100%; }
+  .quick-tile { width: auto; padding: 10px 4px 9px; border-radius: 16px; }
+  .quick-tile strong { font-size: 13px; }
+  .quick-tile small { display: none; }
+  .hero-inner { padding-bottom: 46px; }
+  /* El tiempo de la portada en una sola línea */
+  .weather-pill { white-space: nowrap; flex-wrap: nowrap; padding: 8px 14px; gap: 6px; }
+  .weather-pill span:not([aria-hidden]) { font-size: 12px; }
+  .weather-pill .wp-cond { display: none; }
+}
+.share-bar .narrow em { display: none; }
+@media (max-width: 640px) { .toggle input[type="checkbox"], label > input[type="checkbox"] { width: 22px; height: 22px; } }

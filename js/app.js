@@ -13,8 +13,14 @@ const DATA = window.PASOS_DATA || { routes: [], places: [], businesses: [], sour
 const ROUTES = DATA.routes;
 // Algunos nombres de OpenStreetMap vienen en alemán.
 ROUTES.forEach((r) => { r.name = r.name.replace(/\bNach Wanderweg\b/g, "hacia").replace(/\bWanderweg\b/g, "sendero"); });
-const PLACES = DATA.places.map((p, i) => ({ ...p, id: `p${i}` }));
-const BUSINESSES = DATA.businesses.map((b, i) => ({ ...b, id: `b${i}` }));
+// Algunos nombres oficiales vienen TODO EN MAYÚSCULAS: los pasamos a tipo título.
+const SMALL_WORDS = new Set(["de", "del", "la", "las", "los", "el", "y", "en", "a", "al"]);
+function tidyName(name = "") {
+  if (name.length < 5 || name !== name.toUpperCase() || !/[A-ZÁÉÍÓÚÑ]{3}/.test(name)) return name;
+  return name.toLowerCase().split(/(\s+|-)/).map((w, i) => (i && SMALL_WORDS.has(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join("");
+}
+const PLACES = DATA.places.map((p, i) => ({ ...p, name: tidyName(p.name), id: `p${i}` }));
+const BUSINESSES = DATA.businesses.map((b, i) => ({ ...b, name: tidyName(b.name), id: `b${i}` }));
 const ISLAND_BOUNDS = [[28.45, -18.01], [28.86, -17.72]];
 const MINOR_ZOOM = 13;
 // Lugares destacados (siempre visibles) frente a los secundarios (al acercar el mapa).
@@ -296,6 +302,7 @@ function initMap() {
 function syncZoomLayers() {
   const zoom = map.getZoom();
   map.getContainer().classList.toggle("zoom-far", zoom < 12);
+  map.getContainer().classList.toggle("zoom-dots", zoom < 11);
   const placesOn = $('.overlay-chip[data-overlay="lugares"]').classList.contains("active");
   if (placesOn && zoom >= MINOR_ZOOM) placeMinorLayer.addTo(map);
   else map.removeLayer(placeMinorLayer);
@@ -708,6 +715,7 @@ async function fetchWeather([lat, lon], elevation) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}${elevation != null ? `&elevation=${elevation}` : ""}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunset&timezone=Atlantic%2FCanary&forecast_days=3`;
   const promise = fetch(url).then((r) => r.ok ? r.json() : Promise.reject(new Error("tiempo")));
   weatherCache.set(key, promise);
+  promise.catch(() => weatherCache.delete(key));
   return promise;
 }
 
@@ -716,7 +724,7 @@ async function loadHeaderWeather() {
     const [coast, summit] = await Promise.all([fetchWeather([28.6835, -17.7642], 20), fetchWeather([28.7542, -17.8847], 2400)]);
     const [ci, ct] = WEATHER[coast.current.weather_code] || ["⛅", ""];
     const [si] = WEATHER[summit.current.weather_code] || ["⛅"];
-    $("#weatherPill").innerHTML = `<span aria-hidden="true">${ci}</span><strong>${Math.round(coast.current.temperature_2m)}°</strong><span>Santa Cruz · ${ct}</span><i></i><span aria-hidden="true">${si}</span><strong>${Math.round(summit.current.temperature_2m)}°</strong><span>Roque</span>`;
+    $("#weatherPill").innerHTML = `<span aria-hidden="true">${ci}</span><strong>${Math.round(coast.current.temperature_2m)}°</strong><span>Santa Cruz<span class="wp-cond"> · ${ct}</span></span><i></i><span aria-hidden="true">${si}</span><strong>${Math.round(summit.current.temperature_2m)}°</strong><span>Roque</span>`;
   } catch {
     $("#weatherPill").innerHTML = '<span aria-hidden="true">⛅</span><span>Tiempo no disponible</span>';
   }
@@ -953,6 +961,17 @@ function renderBusinesses() {
   const list = BUSINESSES.filter((b) => (!ui.bizKind || b.kind === ui.bizKind) && (!ui.bizMunicipality || b.municipality === ui.bizMunicipality) &&
     (!ui.bizOnTrail || b.onTrail) && (!q || normalize(`${b.name} ${b.municipality} ${b.cuisine || ""} ${(BIZ_KINDS[b.kind] || {}).label}`).includes(q)))
     .sort((a, b) => (b.onTrail ? 1 : 0) - (a.onTrail ? 1 : 0) || a.name.localeCompare(b.name, "es"));
+  if (!ui.bizKind && !q) {
+    // Reparto por turnos entre tipos: restaurante, café, bodega, tienda… (respetando «junto al sendero» primero).
+    const mixed = [];
+    for (const group of [list.filter((b) => b.onTrail), list.filter((b) => !b.onTrail)]) {
+      const byKind = {};
+      group.forEach((b) => (byKind[b.kind] ||= []).push(b));
+      const queues = Object.values(byKind);
+      while (queues.some((qu) => qu.length)) queues.forEach((qu) => qu.length && mixed.push(qu.shift()));
+    }
+    list.splice(0, list.length, ...mixed);
+  }
   $("#businessGrid").innerHTML = list.slice(0, ui.bizLimit).map((b) => {
     const kind = BIZ_KINDS[b.kind] || { icon: "🛍️", label: "Comercio" };
     return `<article class="business-card">
@@ -1661,7 +1680,7 @@ async function nearbyPhotos(lat, lon, radius = 2500) {
   const job = fetch(url).then((r) => r.json()).then((data) => Object.values(data.query?.pages || {})
     .filter((p) => p.imageinfo?.[0]?.mime === "image/jpeg" && !NOT_PHOTO.test(p.title))
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .slice(0, 6)
+    .slice(0, 30)
     .map((p) => {
       const info = p.imageinfo[0];
       const meta = info.extmetadata || {};
@@ -1763,6 +1782,8 @@ function openCardModal(card) {
   const target = card;
   nearbyPhotos(lat, lon, route ? 3000 : 2000).then(async (photos) => {
     if (!photos.length) photos = await nearbyPhotos(lat, lon, 8000);
+    const perAuthor = {};
+    photos = photos.filter((p) => (perAuthor[p.author] = (perAuthor[p.author] || 0) + 1) <= 2).slice(0, 6);
     if (cardModal.source !== target || el.hidden || !photos.length) return;
     cardModal.photos = photos;
     $(".cm-photos", el).innerHTML = `${photos.length > 1 ? `<div class="cm-thumbs">${photos.map((p, i) => `<button type="button" data-cm-photo="${i}" aria-label="Ver foto ${i + 1}" aria-pressed="false" style="background-image:url('${p.thumb.replace(/'/g, "%27")}')"></button>`).join("")}</div>` : ""}<small class="cm-credit"></small>`;
@@ -2778,7 +2799,7 @@ function sheetHtml(route, an) {
       ${sheetProfileHtml(route, an)}
       <div class="slope-legend"><span>Pendiente:</span>${SLOPE_STEPS.map(([, c, l]) => `<i style="--c:${c}">${l}</i>`).join("")}</div>
       <div class="share-bar" aria-label="Reparto del recorrido">
-        ${[["up", "↗", "Subida"], ["flat", "→", "Llano"], ["down", "↘", "Bajada"]].filter(([k]) => an.share[k] > 0).map(([k, ico, label]) => `<span style="flex:${an.share[k]}" class="${k}" title="${label}: ${an.share[k]} % del recorrido">${ico} <em>${label}</em> ${an.share[k]} %</span>`).join("")}
+        ${[["up", "↗", "Subida"], ["flat", "→", "Llano"], ["down", "↘", "Bajada"]].filter(([k]) => an.share[k] > 0).map(([k, ico, label]) => `<span style="flex:${an.share[k]}" class="${k}${an.share[k] < 14 ? " narrow" : ""}" title="${label}: ${an.share[k]} % del recorrido">${ico} <em>${label}</em> ${an.share[k]} %</span>`).join("")}
       </div>
 
       <h2 class="sheet-h">Puntos del recorrido <small>${sheet.wps.length + 2}</small></h2>
@@ -2948,7 +2969,7 @@ function initSheetMap(route, an) {
     const b = bearing(an.pos[Math.max(0, i - 2)], an.pos[Math.min(an.n - 1, i + 2)]);
     L.marker(an.pos[i], { icon: L.divIcon({ className: "dir-arrow", html: `<span style="transform:rotate(${b}deg)">▲</span>`, iconSize: [14, 14], iconAnchor: [7, 7] }), interactive: false, keyboard: false }).addTo(m);
   }
-  const kStep = niceStep(route.km / 10) < 1 ? 1 : niceStep(route.km / 10);
+  const kStep = [1, 2, 5, 10, 20].find((st) => route.km / st <= 8) || 20;
   for (let k = kStep; k < route.km - kStep / 3; k += kStep) {
     L.marker(an.pos[Math.round(k / route.km * (an.n - 1))], { icon: L.divIcon({ className: "km-mark", html: `<span>${k}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(m);
   }
@@ -2963,7 +2984,9 @@ function initSheetMap(route, an) {
 
   sheet.cursor = L.circleMarker(an.pos[0], { radius: 8, color: "#fff", weight: 3, fillColor: "#1f3b2e", fillOpacity: 1, interactive: false });
   sheet.photoLayer = L.layerGroup().addTo(m);
-  const fit = () => { m.invalidateSize(); m.fitBounds(L.latLngBounds(an.pos), { padding: [36, 36] }); };
+  const syncFar = () => m.getContainer().classList.toggle("sheet-far", m.getZoom() < 13);
+  m.on("zoomend", syncFar);
+  const fit = () => { m.invalidateSize(); m.fitBounds(L.latLngBounds(an.pos), { padding: [36, 36] }); syncFar(); };
   fit();
   setTimeout(fit, 120);
 
@@ -3050,7 +3073,9 @@ async function loadSheetPhotos(route) {
   const seen = new Set();
   const photos = lists.flat().filter((p) => p.lat != null && !seen.has(p.src) && seen.add(p.src))
     .map((p) => ({ ...p, i: (() => { let bi = 0, bd = Infinity; an.pos.forEach((q, i) => { const d = distance([p.lat, p.lon], q); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; })() }))
-    .filter((p) => p.i[1] < 700).sort((a, b) => a.i[0] - b.i[0]).slice(0, 12);
+    .filter((p) => p.i[1] < 700)
+    .filter(((count) => (p) => (count[p.author] = (count[p.author] || 0) + 1) <= 2)({}))
+    .sort((a, b) => a.i[0] - b.i[0]).slice(0, 12);
   sheet.photos = photos;
   if (!photos.length) { box.innerHTML = '<p class="small-note">No hemos encontrado fotos libres hechas en este recorrido. ¡Sé el primero en compartir la tuya!</p>'; return; }
   box.innerHTML = `<div class="photo-grid">${photos.map((p, k) => `<button type="button" data-sp="${k}" style="background-image:url('${p.thumb.replace(/'/g, "%27")}')" aria-label="Ver foto ${k + 1}"><span>${kmText(kmAt(route, an, p.i[0]))}</span></button>`).join("")}</div>
@@ -3235,9 +3260,10 @@ function onSheetClick(e) {
   if (t.closest("[data-passport], [data-plan]")) closeRouteSheet();
 }
 
-const APP_VERSION = "0.9";
+const APP_VERSION = "0.10";
 const APP_DATE = "18 dic 2026";
 const CHANGELOG = [
+  ["0.10", "Revisión general: mapa más limpio, portada del móvil con todas las ideas, comercios variados y arreglos visuales."],
   ["0.9", "Ficha completa de cada ruta: mapa satélite, perfil interactivo, pendientes, puntos del recorrido, fotos y vista 3D."],
   ["0.8", "Número de versión visible y lista de novedades."],
   ["0.7", "Tarjetas que se abren en grande con fotos reales de la zona."],
