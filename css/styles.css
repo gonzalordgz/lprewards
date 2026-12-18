@@ -545,7 +545,7 @@ details.fold summary span { margin-left: auto; color: var(--muted); font-family:
 .safety-body { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin-top: 12px; }
 
 /* ---------- pasaporte ---------- */
-.passport-section { margin-top: 56px; padding: 28px; border-radius: 24px; background: #fff7e2; border: 1px solid #f0dfae; }
+.passport-section { margin: 0 0 18px; padding: 28px; border-radius: 24px; background: #fff7e2; border: 1px solid #f0dfae; }
 .passport-head { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 18px; }
 .passport-head h2 { font-size: clamp(26px, 3vw, 36px); margin: 0 0 6px; }
 .passport-head .section-note { max-width: 680px; }
@@ -678,3 +678,127 @@ button.action-card:hover { transform: translateY(-2px); }
 }
 .map-tools { top: 12px; }
 .panel-view > * { flex-shrink: 0; }
+
+/* =========================================================
+   v5 · Pasaportes por niveles, listados y tarjetas que giran
+   ========================================================= */
+.hiker-level { display: flex; align-items: center; gap: 14px; flex: none; padding: 12px 18px 12px 12px; border-radius: 99px; background: #fff; box-shadow: 0 4px 16px rgba(120, 90, 20, .12); }
+.level-emblem { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--c); font-size: 32px; box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .35); }
+.level-text { display: flex; flex-direction: column; gap: 2px; min-width: 180px; }
+.level-text small { color: var(--muted); font-size: 12px; }
+.level-text strong { font-family: var(--font-display); font-size: 18px; line-height: 1.1; }
+.level-mini-bar { display: block; height: 7px; border-radius: 4px; background: #efe3bf; overflow: hidden; margin: 4px 0 2px; }
+.level-mini-bar i { display: block; height: 100%; border-radius: 4px; background: #d9a92a; }
+
+.passport-books { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.passport-book { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #fff; text-align: left; box-shadow: 0 6px 18px rgba(60, 45, 10, .14); transition: transform .18s, box-shadow .18s; }
+.passport-book:hover { transform: translateY(-4px) rotate(-.6deg); box-shadow: 0 14px 28px rgba(60, 45, 10, .2); }
+.book-cover { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px 14px; background: var(--c); color: #fff; text-align: center; border-left: 8px solid rgba(0, 0, 0, .18); }
+.book-kicker { font-size: 10px; font-weight: 800; letter-spacing: .14em; opacity: .85; }
+.book-emblem { width: 62px; height: 62px; display: grid; place-items: center; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .7); font-size: 30px; background: rgba(255, 255, 255, .12); }
+.book-cover strong { font-family: var(--font-display); font-size: 15px; line-height: 1.2; }
+.book-page { display: flex; flex-direction: column; gap: 6px; padding: 12px; flex: 1; }
+.book-dots { display: flex; gap: 5px; }
+.book-dots i { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed #d9c79a; }
+.book-dots i.on { border: 2px solid #c0392b; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%23c0392b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.book-page small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.book-prize { font-size: 12px; line-height: 1.3; }
+.book-state { margin-top: auto; align-self: flex-start; padding: 4px 10px; border-radius: 99px; background: #f1f1ea; font-size: 12px; font-weight: 700; color: var(--muted); }
+.passport-book.active .book-state { background: #e8eedc; color: var(--green); }
+.passport-book.ready .book-state { background: #d9a92a; color: #fff; animation: pulse 2s infinite; }
+.passport-book.claimed .book-state { background: #e3f1e6; color: #24613a; }
+.passport-book.locked .book-cover { filter: grayscale(.75); opacity: .75; }
+.passport-book.locked { box-shadow: 0 2px 8px rgba(60, 45, 10, .08); }
+
+.stamp-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 16px; background: #fff; }
+.stamp-bar-text { display: flex; flex-direction: column; }
+.stamp-bar-text strong { font-family: var(--font-display); font-size: 16px; }
+.stamp-bar-text small { color: var(--muted); font-size: 13px; }
+.stamp-bar-actions { display: flex; gap: 8px; flex: none; }
+.pill-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--green); color: #fff; font-weight: 700; }
+.pill-button + .pill-button { background: #e8eedc; color: var(--green); }
+.stamps-fold { background: #fff; border-color: #f0e4c2; margin-top: 12px; }
+.stamps-inner { padding-top: 4px; }
+.stamp-options { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 14px; }
+.stamp-options .passport-ring { background: radial-gradient(closest-side, #fff 74%, transparent 75%), conic-gradient(#d9a92a calc(var(--p) * 1%), #efe3bf 0); }
+.code-card { display: flex; flex-direction: column; gap: 4px; }
+.code-card small { color: var(--muted); font-size: 12px; }
+.toggle-row { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.toggle-row .switch { position: static; flex: none; }
+.toggle-row > span:last-child { display: flex; flex-direction: column; }
+.toggle-row small { color: var(--muted); font-size: 12px; }
+
+/* Modal de listados */
+.collection-dialog { width: min(1100px, 100%); }
+.collection-intro { margin: 6px 0 0; color: var(--muted); }
+.collection-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; }
+.collection-foot .more-button { margin: 0; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.passport-prize { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 14px; border-radius: 16px; background: #fff7e2; border: 1px solid #f0dfae; }
+.prize-emblem { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--c); font-size: 28px; }
+.prize-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.prize-text small { color: var(--muted); }
+
+/* Tarjeta que se da la vuelta */
+.flip-card { position: relative; height: 340px; perspective: 1400px; cursor: pointer; border-radius: 20px; }
+.flip-card:focus-visible { outline: 3px solid #9db86b; outline-offset: 3px; }
+.flip-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .65s cubic-bezier(.3, .75, .25, 1); }
+.flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+.flip-card:not(.flipped):hover .flip-inner { transform: rotateY(-6deg); }
+.flip-face { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(31, 59, 46, .1); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); padding: 16px; gap: 10px; background: #fbfaf6; }
+.card-art { position: relative; height: 140px; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, var(--c, #2f5946), #1f3b2e); }
+.card-trace { width: 100%; height: 100%; }
+.card-badges { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
+.card-badges span { padding: 3px 8px; border-radius: 99px; background: rgba(255, 255, 255, .92); color: var(--ink); font-size: 11px; font-weight: 700; }
+.card-badges .warn { background: #fcefe7; color: #8a4227; }
+.card-activity { position: absolute; right: 10px; top: 8px; font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+.card-done { position: absolute; right: 10px; bottom: 10px; padding: 4px 10px; border-radius: 99px; border: 2px solid #fff; background: #c0392b; color: #fff; font-size: 12px; font-weight: 800; transform: rotate(-6deg); }
+.card-body { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px; min-height: 0; }
+.card-title { font-family: var(--font-display); font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.card-stats span { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 10px; background: #f4f5ee; font-size: 11px; color: var(--muted); }
+.card-stats b { font-family: var(--font-display); font-size: 15px; color: var(--ink); }
+.flip-hint { margin-top: auto; align-self: flex-end; font-size: 12px; font-weight: 700; color: var(--green); }
+.back-weather { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #eef3f8; color: #34506b; font-size: 13px; line-height: 1.35; }
+.back-weather .weather-icon { font-size: 26px; }
+.back-weather small { font-size: 12px; }
+.back-facts { display: flex; flex-wrap: wrap; gap: 5px; }
+.back-facts > span:not(.difficulty) { padding: 2px 8px; border-radius: 99px; background: #f0f1ea; font-size: 11px; font-weight: 600; color: var(--muted); }
+.back-text { margin: 0; font-size: 13px; color: #44544b; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.back-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.back-actions > :only-child { grid-column: 1 / -1; }
+.back-actions .primary-button, .back-actions .secondary-button { padding: 9px 8px; font-size: 13px; }
+.place-art { --c: #2f5946; background: linear-gradient(135deg, #5c8a6d, #2f5946); }
+.place-art.poi-volcan { background: linear-gradient(135deg, #c46a4c, #5b2b22); }
+.place-art.poi-mirador { background: linear-gradient(135deg, #7fb08a, #2f5946); }
+.place-art.poi-astro { background: linear-gradient(135deg, #3c4f8a, #121a33); }
+.place-art.poi-playa, .place-art.poi-agua { background: linear-gradient(135deg, #58a9cf, #1f5f80); }
+.place-art.poi-cumbre { background: linear-gradient(135deg, #a8977a, #4e4332); }
+.place-big { font-size: 56px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .3)); }
+
+/* Tarjeta ancha en la ficha de ruta */
+.flip-card.wide { height: 300px; margin-bottom: 10px; }
+.flip-card.wide .flip-front .card-title { display: none; }
+.flip-card.wide .card-art { height: 150px; }
+
+@media (max-width: 1180px) {
+  .passport-books { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .passport-head { gap: 14px; }
+  .stamp-options { grid-template-columns: 1fr; }
+  .stamp-bar { flex-direction: column; align-items: stretch; }
+  .stamp-bar-actions .pill-button { flex: 1; justify-content: center; }
+}
+@media (max-width: 640px) {
+  .hiker-level { width: 100%; border-radius: 18px; }
+  .passport-books { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -14px 14px; padding: 4px 14px 10px; }
+  .passport-books::-webkit-scrollbar { display: none; }
+  .passport-book { flex: none; width: 70%; max-width: 250px; scroll-snap-align: start; }
+  .cards-grid { grid-template-columns: 1fr; }
+  .collection-dialog { padding: 18px 14px; }
+}
+.flip-card.wide .flip-back .card-title { display: none; }
+.flip-card.wide .back-text { -webkit-line-clamp: 5; }

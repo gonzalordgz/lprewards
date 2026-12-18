@@ -601,15 +601,9 @@ function renderDetail(route) {
     <p class="eyebrow">${ACTIVITY[route.activity].icon} ${ACTIVITY[route.activity].label.toUpperCase()}${route.code ? " · " + escapeHtml(route.code.toUpperCase()) : ""}</p>
     <h2 class="detail-title">${escapeHtml(route.name)}</h2>
     <p class="detail-sub">${escapeHtml(route.municipality || "")}${route.endMunicipality && route.endMunicipality !== route.municipality ? " → " + escapeHtml(route.endMunicipality) : ""} · ${route.circular ? "Circular" : "Lineal"} · <span class="difficulty ${difficultyClass(route.difficulty)}">${route.difficulty}${route.difficultyEstimated ? " (estimada)" : ""}</span></p>
-    ${family ? '<p class="family-note">👨‍👩‍👧 <strong>Apta para ir en familia:</strong> corta y con poco desnivel. Vigila a los peques en los bordes.</p>' : ""}
-    ${route.highlight ? `<p class="detail-highlight">${escapeHtml(route.highlight)}</p>` : ""}
-    <div class="stat-grid three">
-      <div><strong>${formatKm(route.km)}</strong><span>distancia</span></div>
-      <div><strong>${formatDuration(rewards.estimateHours(route))}</strong><span>tiempo aprox.</span></div>
-      <div><strong>${formatM(route.up)}</strong><span>de subida</span></div>
-    </div>
+    ${routeCard(route, { wide: true })}
+    ${family ? '<p class="family-note">👨‍👩‍👧 <strong>Apta para ir en familia.</strong> Vigila a los peques en los bordes.</p>' : ""}
     ${route.status || route.warning ? `<div class="notice${route.status ? " warn" : ""}">${route.status ? `<strong>${escapeHtml(route.status)}.</strong> ` : ""}${escapeHtml(route.warning || "")} <a href="https://www.senderosdelapalma.es/senderos/estado-de-los-senderos/" target="_blank" rel="noreferrer">Estado oficial ↗</a></div>` : ""}
-    <div class="weather-box" id="routeWeather">Cargando el tiempo en el inicio…</div>
     <div class="reward-strip">
       <div><span class="reward-kicker">✦ RECOMPENSA</span><strong>${route.guided ? "Experiencia guiada" : `+${points} puntos${stamps.length ? ` y ${stamps.length} ${stamps.length === 1 ? "sello" : "sellos"}` : ""}`}</strong><small>${route.guided ? "No suma puntos por libre: reserva con una empresa autorizada." : done ? "Ya la completaste: repetirla da la mitad." : "Al completarla verificada con GPS."}</small></div>
       <span class="reward-stamp${done ? " done" : ""}">${done ? "✓" : "✦"}</span>
@@ -633,6 +627,8 @@ function renderDetail(route) {
       ${route.tops ? `<div class="top-box"><p class="reward-kicker">⭐ CAMINATA TOP · MAPA OFICIAL 2026</p>${route.tops.map((t) => `
         <div class="top-item"><strong>${escapeHtml(t.title)}</strong><span>${formatKm(t.km)} · ${TOP_TYPE[t.type]} · ${t.difficulty} · ${formatDuration(t.hours)}</span></div>`).join("")}
         <small>Tramo recomendado por el Cabildo; el trazado del mapa muestra el sendero completo.</small></div>` : ""}
+      <h3 class="detail-h">El tiempo estos días</h3>
+      <div class="weather-box" id="routeWeather">Cargando el tiempo en el inicio…</div>
       <h3 class="detail-h">Perfil de altura · máx. ${formatM(route.maxEle)}</h3>
       ${profileSvg(route)}
       ${places.length ? `<h3 class="detail-h">Qué verás por el camino</h3><div class="mini-list">${places.map((p) => `
@@ -663,6 +659,7 @@ function renderDetail(route) {
   $$("[data-business]", view).forEach((btn) => btn.addEventListener("click", () => focusBusiness(btn.dataset.business)));
   bindProfile(route);
   loadRouteWeather(route);
+  loadCardWeather($(".flip-card.wide", view));
 }
 
 function bindProfile(route) {
@@ -1005,7 +1002,7 @@ function renderRewards() {
     const st = rewards.couponStatus(c);
     return `<div class="coupon ${st.state}">
       <span class="coupon-icon">${o.icon || "🎟️"}</span>
-      <div><strong>${escapeHtml(o.title)}</strong><small>${escapeHtml(o.partner)}</small></div>
+      <div><strong>${escapeHtml(o.title)}</strong><small>${escapeHtml(o.partner)}${c.gift ? " · 🎁 premio de pasaporte" : ""}</small></div>
       ${st.state === "ready" ? `<button class="secondary-button" type="button" data-coupon="${c.id}">Usar en el local</button>` : `<span class="coupon-code" data-countdown="${c.id}">${c.code}<small>${formatClock(st.left)}</small></span>`}
       ${st.state === "active" ? `<canvas class="coupon-qr" data-qr="PASOS-CUPON:${c.code}" aria-label="Código QR del cupón ${c.code}"></canvas>` : ""}
     </div>`;
@@ -1126,7 +1123,7 @@ function renderQuickTiles() {
     <span class="quick-icon" aria-hidden="true">${p.icon}</span><strong>${p.label}</strong><small>${p.hint}</small></button>`).join("");
 }
 
-function applyPreset(id) {
+function showPresetOnMap(id) {
   const preset = PRESETS[id];
   if (!preset) return;
   if (preset.place) {
@@ -1220,7 +1217,7 @@ function moveSearch(delta) {
 function chooseResult(entry) {
   closeSearch();
   if (!entry) return;
-  if (entry.type === "atajo") applyPreset(entry.id);
+  if (entry.type === "atajo") openCollection(entry.id);
   else if (entry.type === "ruta") { goTo("explorar"); openRoute(entry.id, { scroll: false }); }
   else if (entry.type === "lugar") focusPlace(entry.id);
   else if (entry.type === "comercio") focusBusiness(entry.id);
@@ -1264,6 +1261,8 @@ function renderPassport() {
   const pts = state.stamps.reduce((sum, s) => sum + (s.points || 0), 0);
   $("#passportProgress").innerHTML = `<div class="passport-ring" style="--p:${Math.max(2, Math.round(got / total * 100))}"><strong>${got}</strong><span>de ${total}</span></div>
     <div class="passport-progress-text"><strong>${got ? `¡${got} ${got === 1 ? "sello" : "sellos"} en tu pasaporte!` : "Tu pasaporte está vacío"}</strong><small>${got ? `${formatNumber(pts)} pts ganados sellando` : "Consigue el primero en cualquier mirador"}</small></div>`;
+  $("#stampSummary").textContent = `${got}/${total}`;
+  renderPassportBooks();
   renderStampCategories();
   const stampOf = new Map(state.stamps.map((s) => [s.checkpointId, s]));
   const here = ui.position || ui.userLocation;
@@ -1507,6 +1506,263 @@ async function drawPoster(canvas, cp) {
   ctx.fillStyle = "#dce8b3"; ctx.font = "500 24px 'DM Sans', sans-serif"; ctx.fillText("Respeta el entorno · No salgas del sendero · Emergencias 112", W / 2, H - 50);
 }
 
+// ---------- tarjetas que se dan la vuelta ----------
+const DIFF_FACE = { Baja: "😊", Media: "🙂", Alta: "😤", Extrema: "🥵" };
+const DIFF_TEXT = {
+  Baja: "Sencilla: perfecta para ir con calma o con niños.",
+  Media: "Requiere algo de forma física y buen calzado.",
+  Alta: "Exigente: lleva agua de sobra y sal temprano.",
+  Extrema: "Muy dura: solo con experiencia y buena preparación."
+};
+
+function describeRoute(r) {
+  const where = r.endMunicipality && r.endMunicipality !== r.municipality ? `de ${r.municipality} a ${r.endMunicipality}` : `por ${r.municipality || "La Palma"}`;
+  const kind = r.activity === "caminar" ? (r.circular ? "Ruta circular" : "Ruta lineal") : r.activity === "btt" ? "Ruta en BTT" : "Ruta en bici de carretera";
+  const base = `${kind} ${where}: ${formatKm(r.km)} con ${formatM(r.up)} de subida, hasta ${formatM(r.maxEle)} de altitud.`;
+  return r.highlight ? `${r.highlight} ${base}` : `${base} ${DIFF_TEXT[r.difficulty] || ""}`;
+}
+
+// Dibujo simplificado del trazado para la portada de la tarjeta.
+function traceSvg(route, W = 300, H = 120) {
+  const pts = route.track.flat();
+  const lats = pts.map((p) => p[0]), lons = pts.map((p) => p[1]);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  const k = Math.cos(minLat * Math.PI / 180);
+  const w = (maxLon - minLon) * k || 1e-4, h = (maxLat - minLat) || 1e-4;
+  const scale = Math.min((W - 24) / w, (H - 24) / h);
+  const ox = (W - w * scale) / 2, oy = (H - h * scale) / 2;
+  const total = pts.length;
+  const paths = route.track.map((chain) => {
+    const step = Math.max(1, Math.ceil(chain.length / Math.max(8, 160 * chain.length / total)));
+    const sampled = chain.filter((_, i) => i % step === 0 || i === chain.length - 1);
+    return sampled.map(([la, lo], i) => `${i ? "L" : "M"}${(ox + (lo - minLon) * k * scale).toFixed(1)},${(oy + (maxLat - la) * scale).toFixed(1)}`).join("");
+  }).join("");
+  return `<svg class="card-trace" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${paths}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${paths}" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function routeCard(r, { wide = false, distanceM = null } = {}) {
+  const done = rewards.isCompleted(r.id);
+  const time = formatDuration(rewards.estimateHours(r));
+  return `<article class="flip-card${wide ? " wide" : ""}" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHtml(r.name)}: toca para ver más información" data-card-route="${r.id}">
+    <div class="flip-inner">
+      <div class="flip-face flip-front">
+        <div class="card-art" style="--c:${routeColor(r)}">
+          ${traceSvg(r)}
+          <span class="card-badges">${isFamily(r) ? '<span>👨‍👩‍👧 Familia</span>' : ""}${r.tops ? "<span>⭐ Top</span>" : ""}${r.status ? '<span class="warn">⚠ Aviso</span>' : ""}</span>
+          <span class="card-activity" aria-hidden="true">${ACTIVITY[r.activity].icon}</span>
+          ${done ? '<span class="card-done">✓ Hecha</span>' : ""}
+        </div>
+        <div class="card-body">
+          <strong class="card-title">${escapeHtml(r.name)}</strong>
+          <small class="card-sub">${escapeHtml(r.municipality || "")}${distanceM != null ? ` · a ${fmtDist(distanceM)}` : ""}${r.code ? ` · ${escapeHtml(r.code)}` : ""}</small>
+          <div class="card-stats"><span><b>${formatKm(r.km)}</b>distancia</span><span><b>${time}</b>tiempo</span><span><b>${formatM(r.up)}</b>subida</span></div>
+          <span class="flip-hint">Toca para ver más ↻</span>
+        </div>
+      </div>
+      <div class="flip-face flip-back" inert>
+        <strong class="card-title">${escapeHtml(r.name)}</strong>
+        <div class="back-weather" data-card-weather>⛅ Mirando el tiempo…</div>
+        <div class="back-facts">
+          <span class="difficulty ${difficultyClass(r.difficulty)}">${DIFF_FACE[r.difficulty] || ""} Dificultad ${String(r.difficulty).toLowerCase()}</span>
+          <span>⏱ ${time}</span>
+          <span>${r.circular ? "🔁 Circular" : "➡️ Lineal"}</span>
+          <span>✦ +${rewards.routePoints(r)} pts</span>
+        </div>
+        <p class="back-text">${escapeHtml(describeRoute(r))}</p>
+        <div class="back-actions">
+          ${wide ? "" : `<button class="primary-button" type="button" data-open-route="${r.id}">Ver la ruta</button>`}
+          <a class="secondary-button" href="${directionsUrl(r.start)}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
+        </div>
+        <span class="flip-hint">↻ Volver</span>
+      </div>
+    </div>
+  </article>`;
+}
+
+function placeCard(p, distanceM = null) {
+  const cat = PLACE_CATS[p.cat] || { icon: "📍", label: "Lugar" };
+  const cp = checkpointByPlace.get(p.id);
+  const got = cp && rewards.hasStamp(cp.id);
+  const text = p.desc || `${cat.label.replace(/s$/, "")} en ${p.municipality || "La Palma"}${p.ele ? `, a ${formatNumber(p.ele)} m de altitud` : ""}.${cp ? ` Es un punto de sello: suma +${cp.points} pts al visitarlo.` : ""}`;
+  return `<article class="flip-card" tabindex="0" role="button" aria-pressed="false" aria-label="${escapeHtml(p.name)}: toca para ver más información" data-card-place="${p.id}">
+    <div class="flip-inner">
+      <div class="flip-face flip-front">
+        <div class="card-art place-art poi-${p.cat}">
+          <span class="place-big" aria-hidden="true">${cat.icon}</span>
+          <span class="card-badges">${cp ? `<span>🏅 +${cp.points}</span>` : ""}</span>
+          ${got ? '<span class="card-done">✓ Sellado</span>' : ""}
+        </div>
+        <div class="card-body">
+          <strong class="card-title">${escapeHtml(p.name)}</strong>
+          <small class="card-sub">${cat.label} · ${escapeHtml(p.municipality || "")}${distanceM != null ? ` · a ${fmtDist(distanceM)}` : ""}</small>
+          <div class="card-stats"><span><b>${p.ele ? formatM(p.ele) : "—"}</b>altitud</span><span><b>${cp ? `+${cp.points}` : "—"}</b>sello</span></div>
+          <span class="flip-hint">Toca para ver más ↻</span>
+        </div>
+      </div>
+      <div class="flip-face flip-back" inert>
+        <strong class="card-title">${escapeHtml(p.name)}</strong>
+        <p class="back-text">${escapeHtml(text)}</p>
+        <div class="back-actions">
+          <button class="primary-button" type="button" data-open-place="${p.id}">Ver en el mapa</button>
+          <a class="secondary-button" href="${directionsUrl([p.lat, p.lon])}" target="_blank" rel="noreferrer">🚗 Cómo llegar</a>
+        </div>
+        <span class="flip-hint">↻ Volver</span>
+      </div>
+    </div>
+  </article>`;
+}
+
+async function loadCardWeather(card) {
+  const box = card.querySelector("[data-card-weather]");
+  const route = routeById(card.dataset.cardRoute);
+  if (!box || !route || box.dataset.loaded) return;
+  box.dataset.loaded = "1";
+  try {
+    const w = await fetchWeather(route.start, route.profile[0]);
+    const [icon, text] = WEATHER[w.current.weather_code] || ["⛅", ""];
+    box.innerHTML = `<span class="weather-icon">${icon}</span><span><b>${Math.round(w.current.temperature_2m)}°</b> ${text} en el inicio<br><small>💧 ${w.daily.precipitation_probability_max[0] ?? 0}% de lluvia hoy · 💨 ${Math.round(w.current.wind_speed_10m)} km/h</small></span>`;
+  } catch {
+    box.textContent = "Tiempo no disponible ahora mismo";
+  }
+}
+
+function flipCard(card) {
+  const on = !card.classList.contains("flipped");
+  card.classList.toggle("flipped", on);
+  card.setAttribute("aria-pressed", String(on));
+  card.querySelector(".flip-front").inert = on;
+  card.querySelector(".flip-back").inert = !on;
+  if (on) loadCardWeather(card);
+}
+
+// ---------- listados de cada idea ----------
+function featuredSort(list) {
+  const rank = (r) => { const i = FEATURED.indexOf(r.id); return (i === -1 ? 999 : i) + (r.tops ? 0 : 50) + (r.status ? 300 : 0) + (r.network2026 === false ? 500 : 0); };
+  return list.sort((a, b) => rank(a) - rank(b) || a.km - b.km);
+}
+
+function showCollection({ eyebrow, title, intro, top = "", cards, foot = "" }) {
+  $("#collectionEyebrow").textContent = eyebrow;
+  $("#collectionTitle").textContent = title;
+  $("#collectionIntro").textContent = intro || "";
+  $("#collectionTop").innerHTML = top;
+  ui.collection = { cards, limit: 12, foot };
+  renderCollectionCards();
+  if ($("#collectionModal").hidden) openModal("collectionModal");
+  $("#collectionModal .modal-dialog").scrollTop = 0;
+}
+
+function renderCollectionCards() {
+  const { cards, limit, foot } = ui.collection;
+  $("#collectionGrid").innerHTML = cards.length ? cards.slice(0, limit).join("") : '<p class="empty-message">No hay nada que mostrar aquí todavía.</p>';
+  $("#collectionFoot").innerHTML = (cards.length > limit ? `<button class="more-button" type="button" data-collection-more>Ver más (${cards.length - limit})</button>` : "") + foot;
+}
+
+async function openCollection(id) {
+  const preset = PRESETS[id];
+  if (!preset) return;
+  const mapButton = `<button class="secondary-button" type="button" data-preset-map="${id}">🗺️ Ver en el mapa</button>`;
+  if (preset.place) {
+    const list = PLACES.filter((p) => p.cat === preset.place).sort((a, b) => (isMajorPlace(b) ? 1 : 0) - (isMajorPlace(a) ? 1 : 0) || (b.desc ? 1 : 0) - (a.desc ? 1 : 0) || a.name.localeCompare(b.name, "es"));
+    showCollection({ eyebrow: `${preset.icon} ${list.length} LUGARES`, title: preset.label, intro: `${preset.hint}. Toca una tarjeta para ver más.`, cards: list.map((p) => placeCard(p)), foot: mapButton });
+    return;
+  }
+  if (preset.near) {
+    showToast("Buscando rutas cerca de ti…");
+    let pos;
+    try { pos = await getPosition(); } catch { showToast("No pudimos acceder a tu ubicación. Revisa los permisos del navegador.", 5000); return; }
+    const here = [pos.coords.latitude, pos.coords.longitude];
+    ui.userLocation = ui.position = here;
+    const list = ROUTES.filter((r) => !r.guided && r.network2026 !== false).map((r) => ({ r, d: distance(here, r.start) })).sort((a, b) => a.d - b.d).slice(0, 24);
+    showCollection({ eyebrow: "📍 CERCA DE TI", title: "Rutas cerca de mí", intro: "Ordenadas por la distancia hasta su inicio.", cards: list.map(({ r, d }) => routeCard(r, { distanceM: d })), foot: mapButton });
+    return;
+  }
+  const list = featuredSort(ROUTES.filter((r) => r.activity === preset.activity && preset.test(r)));
+  showCollection({ eyebrow: `${preset.icon} ${list.length} ${list.length === 1 ? "RUTA" : "RUTAS"}`, title: preset.label, intro: `${preset.hint}. Toca una tarjeta para darle la vuelta.`, cards: list.map((r) => routeCard(r)), foot: mapButton });
+}
+
+// ---------- pasaportes por niveles ----------
+const PASSPORTS = [
+  { id: "principiante", track: "pie", icon: "🥾", name: "Senderista principiante", color: "#3f9a4a", intro: "Cinco paseos fáciles para empezar, perfectos para ir en familia.", routes: ["osm-9308729", "pr-2-2", "sl-110", "sl-103", "sl-132"], bonus: 100, offer: "helado-llanos", prize: "Helado artesano de gofio" },
+  { id: "explorador", track: "pie", icon: "🧭", name: "Senderista explorador", color: "#2f6fd6", intro: "Clásicos de la isla: laurisilva, salinas, el Bejenado y la costa de Tijarafe.", routes: ["pr-5-1", "pr-16-1", "pr-13-3", "pr-12-2", "pr-9-2"], bonus: 200, offer: "cafe-barraquito", prize: "Barraquito + dulce de almendra" },
+  { id: "montanero", track: "pie", icon: "⛰️", name: "Montañero", color: "#b5542f", intro: "Grandes rutas: la Caldera, la Ruta de los Volcanes y las cumbres.", routes: ["gr131-3", "gr131-2", "pr-13", "pr-3", "pr-16"], bonus: 400, offer: "vino-fuencaliente", prize: "Cata de vino volcánico 2×1" },
+  { id: "leyenda", track: "pie", icon: "🏆", name: "Leyenda de La Palma", color: "#3a3228", intro: "Del mar al Roque de Los Muchachos y el Camino Real de la Costa.", routes: ["gr131-1", "gr130-2", "gr130-3", "gr130-4", "gr130-6"], bonus: 800, offer: "tienda-montana", prize: "15 % en material de montaña" },
+  { id: "ciclista", track: "bici", icon: "🚴", name: "Ciclista de La Palma", color: "#8a4fd0", intro: "Pistas BTT desde El Pilar y los puertos más bonitos en carretera.", routes: ["btt-2", "btt-7", "subida-time", "cima-sc10-1", "norte-tilos"], bonus: 300, offer: "bici-revision", prize: "Revisión de bici gratis" }
+].map((p) => ({ ...p, routes: p.routes.filter((id) => routeById(id)) }));
+const HIKING = PASSPORTS.filter((p) => p.track === "pie");
+
+function passportState(p) {
+  const done = p.routes.filter((id) => rewards.isCompleted(id)).length;
+  const claimed = rewards.passportClaimed(p.id);
+  const i = HIKING.indexOf(p);
+  const locked = i > 0 && !rewards.passportClaimed(HIKING[i - 1].id) && !claimed;
+  const status = claimed ? "claimed" : done === p.routes.length ? "ready" : locked ? "locked" : "active";
+  return { done, total: p.routes.length, claimed, status };
+}
+
+function renderPassportBooks() {
+  const lastClaimed = [...HIKING].reverse().find((p) => rewards.passportClaimed(p.id));
+  const next = HIKING.find((p) => !rewards.passportClaimed(p.id));
+  const nextState = next && passportState(next);
+  $("#hikerLevel").innerHTML = `<span class="level-emblem" style="--c:${lastClaimed?.color || "#a3ab9c"}">${lastClaimed?.icon || "👣"}</span>
+    <span class="level-text"><small>Tu nivel</small><strong>${lastClaimed ? lastClaimed.name : "Recién llegado"}</strong>
+    ${next ? `<span class="level-mini-bar"><i style="width:${Math.round(nextState.done / nextState.total * 100)}%"></i></span><small>${nextState.done}/${nextState.total} rutas para <b>${next.name}</b></small>` : "<small>¡Has completado todos los pasaportes!</small>"}</span>`;
+  $("#passportBooks").innerHTML = PASSPORTS.map((p) => {
+    const st = passportState(p);
+    const label = { claimed: "✓ Conseguido", ready: "🎁 ¡Recoge tu premio!", locked: "🔒 Completa el anterior", active: st.done ? "En marcha" : "Empieza aquí" }[st.status];
+    return `<button class="passport-book ${st.status}" type="button" style="--c:${p.color}" data-passport="${p.id}">
+      <span class="book-cover">
+        <span class="book-kicker">PASAPORTE${p.track === "bici" ? " · BICI" : ""}</span>
+        <span class="book-emblem" aria-hidden="true">${p.icon}</span>
+        <strong>${p.name}</strong>
+      </span>
+      <span class="book-page">
+        <span class="book-dots" aria-label="${st.done} de ${st.total} rutas">${p.routes.map((id) => `<i class="${rewards.isCompleted(id) ? "on" : ""}"></i>`).join("")}</span>
+        <small>${st.done}/${st.total} rutas</small>
+        <span class="book-prize">🎁 ${escapeHtml(p.prize)}</span>
+        <span class="book-state">${label}</span>
+      </span>
+    </button>`;
+  }).join("");
+}
+
+function openPassport(id) {
+  const p = PASSPORTS.find((x) => x.id === id);
+  if (!p) return;
+  const st = passportState(p);
+  const top = `<div class="passport-prize ${st.status}" style="--c:${p.color}">
+    <span class="prize-emblem" aria-hidden="true">${p.icon}</span>
+    <div class="prize-text">
+      <strong>${st.done}/${st.total} rutas completadas</strong>
+      <span class="level-mini-bar"><i style="width:${Math.round(st.done / st.total * 100)}%"></i></span>
+      <small>Premio: <b>${escapeHtml(p.prize)}</b> + ${p.bonus} pts${st.claimed ? ` · conseguido el ${new Date(st.claimed).toLocaleDateString("es-ES")}` : ""}</small>
+      ${st.status === "locked" ? `<small>🔒 Puedes ir haciendo rutas, pero el premio se desbloquea al terminar el pasaporte anterior.</small>` : ""}
+    </div>
+    ${st.status === "ready" ? `<button class="primary-button" type="button" data-claim-passport="${p.id}">🎁 Recoger premio</button>` : ""}
+  </div>`;
+  showCollection({ eyebrow: `PASAPORTE${p.track === "bici" ? " · BICI" : ""} · ${p.routes.length} RUTAS`, title: `${p.icon} ${p.name}`, intro: p.intro, top, cards: p.routes.map((rid) => routeCard(routeById(rid))) });
+}
+
+function claimPassportPrize(id) {
+  const p = PASSPORTS.find((x) => x.id === id);
+  if (!p || passportState(p).status !== "ready") return;
+  const result = rewards.claimPassport(p, ROUTES);
+  if (!result) return;
+  closeModal($("#collectionModal"));
+  renderAll();
+  const offer = rewards.PARTNER_OFFERS.find((o) => o.id === p.offer);
+  showGeneric({
+    eyebrow: "¡PASAPORTE COMPLETADO!",
+    title: `Ya eres ${p.name}.`,
+    html: `<div class="celebration">
+      <div class="big-stamp" style="border-color:${p.color};color:${p.color}"><span>${p.icon}</span><small>Nivel</small><b>${new Date().toLocaleDateString("es-ES")}</b></div>
+      <div class="celebration-points"><span>✦</span><strong>+${result.points}</strong><small>puntos</small></div>
+      ${offer ? `<p>🎁 Te hemos guardado un regalo en tu cartera:<br><strong>${escapeHtml(offer.title)}</strong> en ${escapeHtml(offer.partner)} (socio de ejemplo).</p>` : ""}
+      <div class="detail-actions"><a class="primary-button" href="#recompensas" data-close>Ver mi cartera</a><button class="secondary-button" type="button" data-close>Seguir</button></div>
+    </div>`
+  });
+}
+
 // ---------- render global ----------
 function renderAll() {
   renderRouteList();
@@ -1580,7 +1836,7 @@ function bindEvents() {
   });
 
   // Portada: ideas y buscador
-  $("#quickTiles").addEventListener("click", (e) => { const t = e.target.closest("[data-preset]"); if (t) applyPreset(t.dataset.preset); });
+  $("#quickTiles").addEventListener("click", (e) => { const t = e.target.closest("[data-preset]"); if (t) openCollection(t.dataset.preset); });
   const searchInput = $("#globalSearch");
   searchInput.addEventListener("input", renderSearch);
   searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) renderSearch(); });
@@ -1681,7 +1937,29 @@ function bindEvents() {
     const dismiss = t.closest("[data-stamp-dismiss]");
     if (dismiss) { ui.dismissed.add(dismiss.dataset.stampDismiss); hideNearbyBanner(); return; }
     const clear = t.closest("[data-clear]");
-    if (clear) clearFilter(clear.dataset.clear);
+    if (clear) { clearFilter(clear.dataset.clear); return; }
+    const book = t.closest("[data-passport]");
+    if (book) { openPassport(book.dataset.passport); return; }
+    const prize = t.closest("[data-claim-passport]");
+    if (prize) { claimPassportPrize(prize.dataset.claimPassport); return; }
+    const openR = t.closest("[data-open-route]");
+    if (openR) {
+      closeModal($("#collectionModal"));
+      goTo("explorar");
+      openRoute(openR.dataset.openRoute, { scroll: false });
+      return;
+    }
+    const openP = t.closest("[data-open-place]");
+    if (openP) { closeModal($("#collectionModal")); focusPlace(openP.dataset.openPlace); return; }
+    if (t.closest("[data-collection-more]")) { ui.collection.limit += 12; renderCollectionCards(); return; }
+    const presetMap = t.closest("[data-preset-map]");
+    if (presetMap) { closeModal($("#collectionModal")); showPresetOnMap(presetMap.dataset.presetMap); return; }
+    const card = t.closest(".flip-card");
+    if (card && !t.closest("a, button")) flipCard(card);
+  });
+  document.addEventListener("keydown", (e) => {
+    const card = e.target.closest?.(".flip-card");
+    if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); flipCard(card); }
   });
   $$(".route-filters [data-filter]").forEach((chip) => chip.addEventListener("click", () => {
     ui.difficulty = chip.dataset.filter;

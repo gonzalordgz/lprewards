@@ -37,8 +37,8 @@
         <span>pasos<span class="brand-period">.</span></span>
       </a>
       <nav class="main-nav" aria-label="Navegación principal">
-        <a class="nav-link" href="#explorar">Explorar</a>
         <a class="nav-link" href="#pasaporte">Pasaporte</a>
+        <a class="nav-link" href="#explorar">Mapa</a>
         <a class="nav-link" href="#lugares">Lugares</a>
         <a class="nav-link" href="#recompensas">Premios</a>
         <a class="nav-link" href="#comercios">Comercios</a>
@@ -77,6 +77,46 @@
           </div>
           <div class="quick-tiles" id="quickTiles" role="group" aria-label="Ideas para empezar"></div>
         </div>
+      </section>
+
+      <section class="passport-section" id="pasaporte" aria-labelledby="passportTitle">
+        <div class="passport-head">
+          <div>
+            <p class="eyebrow">PASAPORTE DE LA PALMA</p>
+            <h2 id="passportTitle">Completa pasaportes y sube de nivel.</h2>
+            <p class="section-note">Cada pasaporte son 5 rutas. Hazlas todas y llévate un premio en un comercio de la isla.</p>
+          </div>
+          <div class="hiker-level" id="hikerLevel"></div>
+        </div>
+        <div class="passport-books" id="passportBooks"></div>
+        <div class="stamp-bar">
+          <div class="stamp-bar-text"><strong>🏅 Sellos de lugares</strong><small>En miradores, volcanes y comercios: escanea su cartel QR o sella con tu ubicación.</small></div>
+          <div class="stamp-bar-actions">
+            <button class="pill-button" id="scanButton" type="button">📷 Escanear QR</button>
+            <button class="pill-button" id="nearButton" type="button">📍 Estoy aquí</button>
+          </div>
+        </div>
+        <details class="fold stamps-fold" id="stampsFold">
+          <summary>Mis sellos y más opciones <span id="stampSummary"></span></summary>
+          <div class="stamps-inner">
+            <div class="stamp-options">
+              <div class="passport-progress" id="passportProgress"></div>
+              <form class="code-card" id="codeForm">
+                <label for="stampCode"><strong>⌨️ Tengo un código</strong></label>
+                <span class="code-row"><input id="stampCode" autocomplete="off" placeholder="MIR-4K2QZ" maxlength="40" aria-describedby="codeHelp"><button class="primary-button" type="submit">Sellar</button></span>
+                <small id="codeHelp">Está impreso bajo el QR del cartel</small>
+              </form>
+              <label class="toggle-row">
+                <span class="switch"><input type="checkbox" id="explorerMode"><i></i></span>
+                <span><strong>🔔 Avísame al llegar</strong><small>Mientras Pasos esté abierto, te avisamos al pasar por un punto de sello</small></span>
+              </label>
+            </div>
+            <div class="chip-scroller" id="stampCategories" role="group" aria-label="Tipo de sello"></div>
+            <div class="stamps-grid" id="stampsGrid"></div>
+            <button class="more-button" id="moreStamps" type="button">Ver más sellos</button>
+            <p class="small-note passport-foot">¿Gestionas un mirador, un centro de visitantes o un comercio? <button class="link-button" id="qrKitButton" type="button">Crea el cartel QR de tu punto de sello</button></p>
+          </div>
+        </details>
       </section>
 
       <section class="explorer" id="explorar" aria-label="Mapa y rutas">
@@ -191,45 +231,6 @@
         </aside>
       </section>
 
-      <section class="passport-section" id="pasaporte" aria-labelledby="passportTitle">
-        <div class="passport-head">
-          <div>
-            <p class="eyebrow">PASAPORTE DE LA PALMA</p>
-            <h2 id="passportTitle">Colecciona sellos en cada rincón.</h2>
-            <p class="section-note">Busca el cartel <strong>Pasos</strong> en miradores, volcanes, cumbres y comercios socios. Escanea su código QR o, si no hay cartel, usa tu ubicación: si estás cerca, te damos un código de referencia y sumas puntos.</p>
-          </div>
-          <div class="passport-progress" id="passportProgress"></div>
-        </div>
-        <div class="passport-actions">
-          <button class="action-card" id="scanButton" type="button">
-            <span class="action-icon" aria-hidden="true">📷</span>
-            <strong>Escanear QR</strong>
-            <small>Apunta con la cámara al cartel del lugar</small>
-          </button>
-          <button class="action-card" id="nearButton" type="button">
-            <span class="action-icon" aria-hidden="true">📍</span>
-            <strong>Estoy aquí</strong>
-            <small>Sella con tu ubicación si estás cerca</small>
-          </button>
-          <form class="action-card code-card" id="codeForm">
-            <span class="action-icon" aria-hidden="true">⌨️</span>
-            <label for="stampCode"><strong>Tengo un código</strong></label>
-            <span class="code-row"><input id="stampCode" autocomplete="off" placeholder="MIR-4K2QZ" maxlength="40" aria-describedby="codeHelp"><button class="primary-button" type="submit">Sellar</button></span>
-            <small id="codeHelp">Está impreso bajo el QR del cartel</small>
-          </form>
-          <label class="action-card toggle-card">
-            <span class="action-icon" aria-hidden="true">🔔</span>
-            <strong>Avísame al llegar</strong>
-            <small>Mientras Pasos esté abierto, te avisamos al pasar por un punto de sello</small>
-            <span class="switch"><input type="checkbox" id="explorerMode"><i></i></span>
-          </label>
-        </div>
-        <div class="chip-scroller" id="stampCategories" role="group" aria-label="Tipo de sello"></div>
-        <div class="stamps-grid" id="stampsGrid"></div>
-        <button class="more-button" id="moreStamps" type="button">Ver más sellos</button>
-        <p class="small-note passport-foot">¿Gestionas un mirador, un centro de visitantes o un comercio? <button class="link-button" id="qrKitButton" type="button">Crea el cartel QR de tu punto de sello</button></p>
-      </section>
-
       <section class="places-section" id="lugares" aria-labelledby="placesTitle">
         <div class="section-head">
           <div><p class="eyebrow">MIRADORES, VOLCANES Y RINCONES</p><h2 id="placesTitle">Lo que no te puedes perder.</h2><p class="section-note">Datos del Cabildo de La Palma, la Red de Senderos y OpenStreetMap. Comprueba accesos antes de ir.</p></div>
@@ -268,7 +269,7 @@
         <div class="section-head"><div><p class="eyebrow">ASÍ FUNCIONA</p><h2 id="howTitle">Del sendero a la mesa.</h2></div></div>
         <ol class="how-steps">
           <li><span>1</span><strong>Elige una ruta</strong><p>Busca por nombre o elige una idea: en familia, volcanes, bosques, bici…</p></li>
-          <li><span>2</span><strong>Camina y sella</strong><p>Pulsa «Empezar». El GPS comprueba la ruta y en cada mirador o volcán sellas tu pasaporte.</p></li>
+          <li><span>2</span><strong>Camina y sella</strong><p>Pulsa «Empezar». El GPS comprueba la ruta; completa las 5 rutas de un pasaporte y subes de nivel.</p></li>
           <li><span>3</span><strong>Comparte</strong><p>Crea tu tarjeta para Instagram, Facebook o X con tu foto. Compartir también da puntos.</p></li>
           <li><span>4</span><strong>Canjea en local</strong><p>Usa tus puntos en bares, restaurantes, bodegas y tiendas de la isla.</p></li>
         </ol>
@@ -431,6 +432,19 @@
             <p class="small-note">Imprímelo en A4 o A5 y colócalo en un sitio visible. Prototipo: en la versión final cada cartel tendrá un código que caduca y se renueva desde el panel del comercio, para evitar fotos compartidas.</p>
           </div>
         </div>
+      </section>
+    </div>
+
+    <div class="modal" id="collectionModal" hidden>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar" data-close></button>
+      <section class="modal-dialog collection-dialog" role="dialog" aria-modal="true" aria-labelledby="collectionTitle">
+        <header class="modal-header">
+          <div><p class="eyebrow" id="collectionEyebrow"></p><h2 id="collectionTitle"></h2><p class="collection-intro" id="collectionIntro"></p></div>
+          <button class="modal-close" type="button" aria-label="Cerrar" data-close>×</button>
+        </header>
+        <div id="collectionTop"></div>
+        <div class="cards-grid" id="collectionGrid"></div>
+        <div class="collection-foot" id="collectionFoot"></div>
       </section>
     </div>
 

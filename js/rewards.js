@@ -19,7 +19,8 @@ const defaults = () => ({
   referredBy: null,
   partnerRequests: [],
   favorites: [],
-  stamps: []
+  stamps: [],
+  passports: {}
 });
 
 let state = load();
@@ -183,9 +184,29 @@ export const PARTNER_OFFERS = [
 
 export function redeemOffer(offer) {
   if (state.points < offer.cost) return null;
-  const coupon = { id: randomCode(10), offerId: offer.id, code: `LP-${randomCode(4)}-${randomCode(4)}`, createdAt: new Date().toISOString(), activatedAt: null, used: false };
+  const coupon = newCoupon(offer.id);
   update((s) => { s.points -= offer.cost; s.coupons.unshift(coupon); });
   return coupon;
+}
+
+const newCoupon = (offerId, gift = false) => ({ id: randomCode(10), offerId, code: `LP-${randomCode(4)}-${randomCode(4)}`, createdAt: new Date().toISOString(), activatedAt: null, used: false, gift });
+
+// ---------- pasaportes por niveles ----------
+export const passportClaimed = (id) => state.passports[id] || null;
+
+// Premio al completar todas las rutas de un pasaporte: puntos extra + cupón regalo.
+export function claimPassport(passport, routes) {
+  if (state.passports[passport.id]) return null;
+  const before = new Set(earnedBadges(routes));
+  const coupon = passport.offer ? newCoupon(passport.offer, true) : null;
+  update((s) => {
+    s.passports[passport.id] = new Date().toISOString();
+    s.points += passport.bonus;
+    s.earned += passport.bonus;
+    if (coupon) s.coupons.unshift(coupon);
+  });
+  const after = earnedBadges(routes);
+  return { coupon, points: passport.bonus, newBadges: after.filter((id) => !before.has(id)) };
 }
 
 export const COUPON_WINDOW_MIN = 15;
